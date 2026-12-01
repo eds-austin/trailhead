@@ -2,10 +2,13 @@
 
 from __future__ import annotations
 
+from collections import defaultdict
+from collections.abc import Iterable
+from dataclasses import dataclass
 from decimal import Decimal
 
 from ...core.models import CashKind
-from ...core.money import safe_div
+from ...core.money import ZERO, safe_div
 from ...core.snapshot import PortfolioSnapshot
 from ...core.stats import (
     PERIOD_LABELS,
@@ -31,6 +34,44 @@ KPI_CARDS: list[tuple[str, str]] = [
     ("expectancy", "Expectancy"),
     ("r_stdev", "R / StDev"),
 ]
+
+
+NO_SECTOR = "No sector"
+OTHER = "Other"
+
+
+@dataclass(frozen=True)
+class SectorSlice:
+    name: str
+    value: Decimal
+    symbols: tuple[str, ...]
+
+
+def sector_slices(holdings: Iterable[tuple[str, str | None, Decimal]], max_slices: int | None = None
+                  ) -> list[SectorSlice]:
+    """(symbol, sector, market value) → slices by sector, largest first. Past `max_slices`, the smallest are
+    folded into one "Other" slice so every slice still has a legend line."""
+    value: dict[str, Decimal] = defaultdict(lambda: ZERO)
+    symbols: dict[str, list[str]] = defaultdict(list)
+    for sym, sector, v in holdings:
+        if v <= 0:
+            continue
+        name = sector or NO_SECTOR
+        value[name] += v
+        symbols[name].append(sym)
+    out = sorted((SectorSlice(n, value[n], tuple(sorted(symbols[n]))) for n in value),
+                 key=lambda s: (-s.value, s.name))
+    if max_slices is not None and len(out) > max_slices:
+        keep, rest = out[:max_slices - 1], out[max_slices - 1:]
+        out = [*keep, SectorSlice(OTHER, sum((s.value for s in rest), ZERO),
+                                  tuple(sorted(x for s in rest for x in s.symbols)))]
+    return out
+
+
+def open_sector_slices(snapshot: PortfolioSnapshot, max_slices: int | None = None) -> list[SectorSlice]:
+    """Open positions by sector, weighted by market value (entry price until a quote arrives)."""
+    return sector_slices(((pv.symbol, pv.market.sector, pv.market_value) for pv in snapshot.open_positions),
+                         max_slices)
 
 
 def _tone(v: Decimal | None) -> str | None:

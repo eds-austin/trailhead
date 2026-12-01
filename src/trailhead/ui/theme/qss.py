@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from .tokens import (
     CONTROL_H,
+    CONTROL_H_COMPACT,
     HEADER_H,
     RADIUS,
     SIDEBAR_ITEM_H,
@@ -178,6 +179,9 @@ QFrame[role="segmented"] QPushButton:focus {{ border: 1px solid {p.accent}; }}
 /* View switch (Positions | Performance): larger text, the current view in the selection tint */
 QFrame[role="segmented"][scale="view"] QPushButton {{ font-size: {title}px; padding: 0 {SPACE[5]}px; }}
 QFrame[role="segmented"][scale="view"] QPushButton:checked {{ background: {alpha(p.accent, 0.14)}; color: {p.accent}; }}
+/* Compact icon switch (R distribution | Sectors card): compact control height */
+QFrame[role="segmented"][scale="compact"] {{ padding: 0; }}
+QFrame[role="segmented"][scale="compact"] QPushButton {{ min-height: {CONTROL_H_COMPACT - 8}px; padding: 0 {SPACE[1] + 2}px; }}
 QFrame[role="vrule"] {{ background: {p.border_strong}; border: none; min-width: 1px; max-width: 1px; }}
 /* Large side switch (trade dialog): solid fill for the active side */
 QFrame[role="segmented"][scale="large"] {{ border-radius: {r_md + 2}px; }}

@@ -9,7 +9,7 @@ from dataclasses import replace
 from decimal import Decimal
 from pathlib import Path
 
-from PySide6.QtCore import QByteArray, QModelIndex, QPoint, Qt, QTimer
+from PySide6.QtCore import QByteArray, QModelIndex, QPoint, QSize, Qt, QTimer
 from PySide6.QtGui import QAction, QFontMetrics, QGuiApplication
 from PySide6.QtWidgets import (
     QComboBox,
@@ -44,7 +44,7 @@ from ...ui.widgets.kpi_card import KpiStrip
 from ...ui.widgets.price_peek import PeekController, PeekInfo
 from ...ui.widgets.search_field import SearchField
 from ...ui.widgets.segmented import Segmented
-from .kpis import KPI_CARDS, compute_kpis
+from .kpis import KPI_CARDS, compute_kpis, open_sector_slices
 from .performance_view import PerformanceTable, RangeLegend
 from .positions_view import PositionsView
 from .service import (
@@ -59,7 +59,8 @@ from .service import (
 )
 from .table_model import COL_INDEX, COLUMNS, COLUMNS_REV, NODE_ROLE, RESIZED_IN_REV, PositionsTreeModel
 
-HIST_W = 340  # R distribution panel beside the KPI strip
+HIST_W = 340  # R distribution / sector panel beside the KPI strip
+SECTOR_ROWS = 7  # legend lines that fit the panel; smaller sectors fold into "Other"
 
 
 def peek_info(index: QModelIndex) -> PeekInfo | None:
@@ -211,7 +212,10 @@ class PortfolioTab(QWidget):
         self._col_timer.timeout.connect(self._save_columns)
 
     def _build_histogram(self) -> QWidget:
-        """R-multiple distribution of the closed trades behind the Win % / Expectancy cards (same period and unit)."""
+        """Two-way card: R-multiple distribution of the closed trades behind the Win % / Expectancy cards (same
+        period and unit), or open positions by sector."""
+        from ...ui import theme
+        from ...ui.charts.allocation_chart import SectorDonut
         from ...ui.charts.r_histogram import RHistogram
 
         f = frame("panel")
@@ -224,13 +228,37 @@ class PortfolioTab(QWidget):
         self.hist_title = label("R distribution", font_token="body_strong")
         hh.addWidget(self.hist_title)
         hh.addStretch(1)
-        self.hist_sub = label("", role="caption")
-        hh.addWidget(self.hist_sub)
+        self.card_mode = Segmented([("r", ""), ("sector", "")])
+        self.card_mode.setProperty("scale", "compact")
+        self.card_mode.layout().setContentsMargins(2, 2, 2, 2)
+        p = theme.palette()
+        for key, icon, tip in (("r", "chart-column", "R distribution of closed trades"),
+                               ("sector", "chart-pie", "Open positions by sector")):
+            b = self.card_mode.button(key)
+            b.setIcon(theme.icon(icon, p.text_muted, size=14, active_color=p.text))
+            b.setIconSize(QSize(14, 14))
+            b.setToolTip(tip)
+        self.card_mode.changed.connect(lambda _k: self._on_card_mode())
+        hh.addWidget(self.card_mode)
         hv.addLayout(hh)
+        self.hist_sub = label("", role="caption")  # own line: the switch leaves no room beside the title
+        hv.addWidget(self.hist_sub)
+        self.card_stack = QStackedWidget()
         self.hist = RHistogram()
         self.hist.setToolTip("R multiples of closed trades in 0.5R bins; the dashed line is the expectancy")
-        hv.addWidget(self.hist, 1)
+        self.card_stack.addWidget(self.hist)
+        self.sectors = SectorDonut()
+        self.card_stack.addWidget(self.sectors)
+        hv.addWidget(self.card_stack, 1)
         return f
+
+    @property
+    def sector_mode(self) -> bool:
+        return self.card_mode.value() == "sector"
+
+    def _on_card_mode(self) -> None:
+        self._save_ui()
+        self._refresh_histogram()
 
     def _build_detail(self) -> None:
         """Detail pane: candle chart + ladder cards (collapsible bottom splitter)."""
@@ -315,6 +343,8 @@ class PortfolioTab(QWidget):
         if ui.get("view") == "performance":
             self.view_mode.set_value("performance", emit=False)
         self.model.set_show_stop_changes(ui.get("stop_rows", True))
+        if ui.get("card") == "sector":
+            self.card_mode.set_value("sector", emit=False)
         self._sync_mode_widgets()
 
     def _save_ui(self) -> None:
@@ -322,7 +352,7 @@ class PortfolioTab(QWidget):
             "period": self.period.currentData(), "unit": self.unit.value(), "filter": self.filter.value(),
             "splitter": base64.b64encode(bytes(self.splitter.saveState().data())).decode(),
             "view": self.view_mode.value(), "group": self.group_by.value(),
-            "stop_rows": self.model.show_stop_changes,
+            "stop_rows": self.model.show_stop_changes, "card": self.card_mode.value(),
         })
 
     # ------------------------------------------------------------------ performance view
@@ -365,7 +395,14 @@ class PortfolioTab(QWidget):
         self.perf.blockSignals(False)
 
     def _refresh_histogram(self) -> None:
-        """R distribution of the selected performance group, else of every closed trade in the period."""
+        """R distribution of the selected performance group, else of every closed trade in the period; or, in
+        sector mode, open positions by sector."""
+        if self.snapshot is None:
+            return
+        self.card_stack.setCurrentWidget(self.sectors if self.sector_mode else self.hist)
+        if self.sector_mode:
+            self._refresh_sectors()
+            return
         by = self.unit.value()
         noun = "position" if by == "position" else "lot"
         g = self.perf.selected_row() if self.performance_mode else None
@@ -386,10 +423,19 @@ class PortfolioTab(QWidget):
                               if st.n else "")
         self._set_hist_title(title)
 
+    def _refresh_sectors(self) -> None:
+        every = open_sector_slices(self.snapshot)
+        slices = open_sector_slices(self.snapshot, SECTOR_ROWS)
+        self.sectors.set_items([(s.name, s.value) for s in slices], [", ".join(s.symbols) for s in slices],
+                               count=len(every))
+        n = len(self.snapshot.open_positions)
+        total = sum((s.value for s in slices), Decimal(0))
+        self.hist_sub.setText(f"{n} open · {fmt.money(total, 0)}" if n else "")
+        self._set_hist_title("Open by sector")
+
     def _set_hist_title(self, full: str) -> None:
-        """A nested group's name can be long: elide the title so it doesn't run into the sub line."""
-        sub_w = QFontMetrics(self.hist_sub.font()).horizontalAdvance(self.hist_sub.text())
-        room = HIST_W - 2 * tokens.SPACE[3] - sub_w - tokens.SPACE[3]
+        """A nested group's name can be long: elide the title so it doesn't run into the chart switch."""
+        room = HIST_W - 2 * tokens.SPACE[3] - tokens.SPACE[3] - self.card_mode.sizeHint().width()
         fm = QFontMetrics(self.hist_title.font())
         self.hist_title.setText(fm.elidedText(full, Qt.TextElideMode.ElideRight, room))
         self.hist_title.setToolTip(full if self.hist_title.text() != full else "")

@@ -429,3 +429,12 @@ Choices made where PLAN.md / DESIGN_SYSTEM.md were silent or ambiguous.
   RAISE_STOP actions, target alerts and the dated stop history. **Stop hits are unchanged** (live price ≤ stop),
   like a broker's stop order. Long-term holdings' own stop / target badges are unchanged (they compare the last
   price). The open positions' stop history, first rebuilt on highs the same day, was rebuilt again on closes.
+- **Sector view on the R distribution card (2026-11-30, user request: "a pie chart of my open holdings by S&P
+  sector … can we make the card with the R Distribution dual purpose").** Stock Trading only. A compact icon
+  switch (chart-column | chart-pie, Lucide) in the card header flips between the R histogram and a sector donut
+  (the house `SectorDonut`, reworked: legend lines shrink to fit, hover a slice or legend line for its value,
+  share and symbols). Open positions are weighted by market value (entry price until a quote arrives); no sector →
+  "No sector"; past 7 slices the smallest fold into "Other", kept last, and the centre counts every sector.
+  Logic in `stock_trading/kpis.py` (`sector_slices`, `open_sector_slices`). The card's caption moved to its own
+  line under the title, because the switch left no room for it beside the title. The choice is saved per portfolio
+  (`ui.tab.<id>.card`). The Stats by / Period controls don't apply to the sector view.

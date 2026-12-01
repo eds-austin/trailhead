@@ -2,12 +2,13 @@
 
 from __future__ import annotations
 
+import math
 from decimal import Decimal
 
 import pyqtgraph as pg
-from PySide6.QtCore import QRectF, QSize, Qt
+from PySide6.QtCore import QPointF, QRectF, QSize, Qt
 from PySide6.QtGui import QColor, QFontMetrics, QPainter, QPen
-from PySide6.QtWidgets import QWidget
+from PySide6.QtWidgets import QToolTip, QWidget
 
 from .. import format as fmt
 from .. import theme
@@ -67,40 +68,61 @@ def _ring_pen(color: str, width: float) -> QPen:
 
 
 class SectorDonut(QWidget):
-    """Donut painted with QPainter; legend on the right. Uses the categorical palette only."""
+    """Donut painted with QPainter; legend (name + %) on the right. Uses the categorical palette only.
+    Hovering a slice or its legend line shows its value, share and `tips` text (e.g. the symbols in it)."""
 
-    def __init__(self, parent=None):
+    def __init__(self, parent=None, empty_text: str = "No open\npositions"):
         super().__init__(parent)
         self.items: list[tuple[str, Decimal]] = []
-        self.setMinimumHeight(180)
+        self.tips: list[str] = []
+        self.count = 0
+        self.empty_text = empty_text
+        self._legend: list[QRectF] = []
+        self._ring = QRectF()
+        self._thick = 0.0
+        self.setMinimumHeight(80)
+        self.setMouseTracking(True)
 
-    def set_items(self, items: list[tuple[str, Decimal]]) -> None:
-        self.items = sorted([i for i in items if i[1] > 0], key=lambda x: x[1], reverse=True)
+    def set_items(self, items: list[tuple[str, Decimal]], tips: list[str] | None = None,
+                  count: int | None = None) -> None:
+        """Slices in the order given (largest first, an "Other" slice last). `count` is the number of sectors
+        for the centre label when some were folded into "Other"."""
+        tips = tips or [""] * len(items)
+        pairs = [(i, t) for i, t in zip(items, tips, strict=True) if i[1] > 0]
+        self.items = [i for i, _ in pairs]
+        self.tips = [t for _, t in pairs]
+        self.count = count if count is not None else len(self.items)
         self.update()
 
     def sizeHint(self) -> QSize:  # noqa: N802
         return QSize(360, 220)
 
+    def _total(self) -> Decimal:
+        return sum((v for _, v in self.items), Decimal(0))
+
     def paintEvent(self, _e) -> None:  # noqa: N802
         p = theme.palette()
         qp = QPainter(self)
         qp.setRenderHint(QPainter.RenderHint.Antialiasing)
-        total = sum((v for _, v in self.items), Decimal(0))
-        r = self.rect().adjusted(tokens.SPACE[3], tokens.SPACE[3], -tokens.SPACE[3], -tokens.SPACE[3])
+        total = self._total()
+        pad = tokens.SPACE[1]
+        r = QRectF(self.rect()).adjusted(pad, pad, -pad, -pad)
         d = min(r.height(), r.width() * 0.45)
         circle = QRectF(r.left(), r.center().y() - d / 2, d, d)
+        self._legend = []
         if total <= 0:
             qp.setPen(_ring_pen(p.surface_3, d * 0.18))
             inset = d * 0.09
             qp.drawEllipse(circle.adjusted(inset, inset, -inset, -inset))
             qp.setPen(QColor(p.text_faint))
             qp.setFont(theme.font("body"))
-            qp.drawText(circle, Qt.AlignmentFlag.AlignCenter, "No open\npositions")
+            qp.drawText(circle, Qt.AlignmentFlag.AlignCenter, self.empty_text)
             qp.end()
             return
         thick = d * 0.18
         inset = thick / 2
         ring = circle.adjusted(inset, inset, -inset, -inset)
+        self._ring, self._thick = ring, thick
         start = 90 * 16
         cols = tokens.CATEGORICAL
         for i, (_name, v) in enumerate(self.items):
@@ -110,12 +132,14 @@ class SectorDonut(QWidget):
             start += span
         qp.setPen(QColor(p.text))
         qp.setFont(theme.font("body_strong"))
-        qp.drawText(circle, Qt.AlignmentFlag.AlignCenter, f"{len(self.items)}\nsectors")
-        lx = circle.right() + tokens.SPACE[5]
+        n = self.count
+        qp.drawText(circle, Qt.AlignmentFlag.AlignCenter, f"{n}\nsector{'s' if n != 1 else ''}")
+        lx = circle.right() + tokens.SPACE[4]
         fm = QFontMetrics(theme.font("body"))
-        line_h = max(20, fm.height() + 4)
-        y = r.center().y() - min(len(self.items), 11) * line_h / 2
-        for i, (name, v) in enumerate(self.items[:11]):
+        rows = self.items[:11]
+        line_h = min(max(20, fm.height() + 4), r.height() / max(len(rows), 1))
+        y = r.center().y() - len(rows) * line_h / 2
+        for i, (name, v) in enumerate(rows):
             qp.setPen(Qt.PenStyle.NoPen)
             qp.setBrush(QColor(cols[i % len(cols)]))
             qp.drawRoundedRect(QRectF(lx, y + line_h / 2 - 5, 10, 10), 2, 2)
@@ -123,11 +147,45 @@ class SectorDonut(QWidget):
             qp.setFont(theme.font("body"))
             pct = fmt.pct(v / total)
             w = r.right() - lx - 18
-            qp.drawText(QRectF(lx + 18, y, w - 60, line_h), Qt.AlignmentFlag.AlignVCenter,
-                        fm.elidedText(name, Qt.TextElideMode.ElideRight, int(w - 64)))
+            qp.drawText(QRectF(lx + 18, y, w - 52, line_h), Qt.AlignmentFlag.AlignVCenter,
+                        fm.elidedText(name, Qt.TextElideMode.ElideRight, int(w - 56)))
             qp.setPen(QColor(p.text_muted))
             qp.setFont(theme.font("num"))
             qp.drawText(QRectF(lx + 18, y, w, line_h), Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignRight,
                         pct)
+            self._legend.append(QRectF(lx, y, r.right() - lx, line_h))
             y += line_h
         qp.end()
+
+    def item_at(self, pos: QPointF) -> int | None:
+        """Index of the slice under `pos` (on the ring or its legend line), else None."""
+        for i, rect in enumerate(self._legend):
+            if rect.contains(pos):
+                return i
+        total = self._total()
+        if total <= 0 or self._ring.isEmpty():
+            return None
+        c = self._ring.center()
+        dx, dy = pos.x() - c.x(), pos.y() - c.y()
+        if abs(math.hypot(dx, dy) - self._ring.width() / 2) > self._thick / 2:
+            return None
+        clockwise_from_top = (math.degrees(math.atan2(dx, -dy)) + 360) % 360
+        acc = 0.0
+        for i, (_n, v) in enumerate(self.items):
+            acc += float(v / total) * 360
+            if clockwise_from_top < acc:
+                return i
+        return len(self.items) - 1
+
+    def tooltip_for(self, i: int) -> str:
+        name, v = self.items[i]
+        text = f"{name} · {fmt.money(v, 0)} · {fmt.pct(v / self._total())}"
+        return f"{text}\n{self.tips[i]}" if self.tips[i] else text
+
+    def mouseMoveEvent(self, e) -> None:  # noqa: N802
+        i = self.item_at(e.position())
+        if i is None:
+            QToolTip.hideText()
+        else:
+            QToolTip.showText(e.globalPosition().toPoint(), self.tooltip_for(i), self)
+        super().mouseMoveEvent(e)
