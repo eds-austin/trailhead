@@ -438,3 +438,7 @@ Choices made where PLAN.md / DESIGN_SYSTEM.md were silent or ambiguous.
   Logic in `stock_trading/kpis.py` (`sector_slices`, `open_sector_slices`). The card's caption moved to its own
   line under the title, because the switch left no room for it beside the title. The choice is saved per portfolio
   (`ui.tab.<id>.card`). The Stats by / Period controls don't apply to the sector view.
+- **Status stays OPEN when a stop is hit (2026-11-30, user request).** Stock Trading positions table: the Status
+  column shows only Open / Closed (and sorts that way); a hit stop is shown by the red row tint and the red stop
+  chip in the Stop column, which already carried it. `PositionView.status` still reports STOP_HIT for alerts and
+  the row tint. Long-term holdings keep their own "Stop hit" status.

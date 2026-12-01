@@ -362,7 +362,7 @@ class PositionsTreeModel(QAbstractItemModel):
         return {
             "symbol": pv.symbol,
             "sector": pv.market.sector or "",
-            "status": pv.status,
+            "status": "CLOSED" if closed else "OPEN",
             "strategy": f"{pv.position.strategy or ''} {pv.position.timeframe or ''} {pv.position.exit_plan or ''}",
             "shares": pv.open_shares,
             "avg_entry": pv.position.avg_entry,
@@ -392,8 +392,10 @@ class PositionsTreeModel(QAbstractItemModel):
         if key == "status":
             if pv.last is None and not closed and self.flag_missing_prices:
                 return Cell("No price", "status", badge="stale")
-            label = {"OPEN": "Open", "CLOSED": "Closed", "STOP_HIT": "Stop hit"}[pv.status]
-            return Cell(label, "status", badge=pv.status.lower())
+            # A hit stop stays Open here: the red row tint and the Stop column's chip carry the warning
+            if closed:
+                return Cell("Closed", "status", badge="closed")
+            return Cell("Open", "status", badge="open")
         if key == "strategy":
             parts = [p for p in (pv.position.strategy, pv.position.timeframe, pv.position.exit_plan) if p]
             return Cell(" · ".join(parts) if parts else fmt.DASH, "muted")

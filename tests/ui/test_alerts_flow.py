@@ -2,7 +2,7 @@ from datetime import date, datetime
 from decimal import Decimal as D
 
 from trailhead.core.models import CashEvent, CashKind, Portfolio, Quote, Side, Trade
-from trailhead.portfolio_types.stock_trading.table_model import CELL_ROLE, COL_INDEX
+from trailhead.portfolio_types.stock_trading.table_model import CELL_ROLE, COL_INDEX, ROW_STATE_ROLE
 
 
 def _setup(ctx, window):
@@ -21,7 +21,9 @@ def test_manual_price_below_stop_raises_stop_hit(ctx, window):
     ctx.events.market_updated.emit()
     status = tab.model.index(0, COL_INDEX["status"]).data(CELL_ROLE)
     action = tab.model.index(0, COL_INDEX["action"]).data(CELL_ROLE)
-    assert status.badge == "stop_hit"
+    assert (status.text, status.badge) == ("Open", "open")  # the warning is the row tint and the Stop chip
+    assert tab.model.index(0, 0).data(ROW_STATE_ROLE) == "stop_hit"
+    assert tab.model.index(0, COL_INDEX["stop"]).data(CELL_ROLE).state == "hit"
     assert action.text == "Stop hit — sell 100 sh"
     new = window.run_alerts()
     assert [a.kind.value for a in new] == ["STOP_HIT"]
