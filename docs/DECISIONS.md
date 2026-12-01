@@ -407,3 +407,25 @@ Choices made where PLAN.md / DESIGN_SYSTEM.md were silent or ambiguous.
   stop (it showed the current one, so PSX listed 204.84 three times), each STOP row the stop it set, and only the
   stop still in effect is in the `stop` colour; the position row keeps the current stop pill. Long-term
   holdings still number sells per lot.
+- **Ladder stop history dated by trigger (2026-11-27, user request).** Confirm used to save one stop change
+  dated today at the current ladder stop, so trades entered after the fact (PSX) showed a single jump
+  (140.84 → 204.84 "on 11/23") instead of −0.5R, break-even, 3R. Now Confirm saves **one raise per milestone the
+  stop is behind**, each dated the first day the price **closed** at or above that milestone's trigger (see the next
+  entry; never before the latest stop change already recorded). Milestones that leave the stop where it
+  was (1-3-6 at 3R) add no row. Right-click ▸ **Rebuild stop history from ladder…** replaces a lot's
+  ladder-confirmed changes with those steps after showing old and new, keeping stops set by hand; it works on
+  closed positions too. Raises dated before an applied split are stored in that day's prices. Logic in
+  `core/r_engine.py` (`ladder_stop_steps`, `steps_to_record`) and `stock_trading/service.py`
+  (`stop_history_plans`, `apply_stop_history`); a rebuild never lowers a confirmed stop (the lot is left alone and
+  reported). The user's open positions were rebuilt the same day (KMI, PSX,
+  EXEL, STGW, XNCR; current stops unchanged; backup `portfolio.before-stop-history-2026-11-27.db`); the 8 closed
+  positions with no recorded raises were left as they are.
+- **Milestones trigger on a daily close (2026-11-27, user rule: "stop raises and sells are triggered when the
+  price *closes* above the target the first time, not when the target price is crossed intraday").** Replaces
+  PLAN's "HWM = max(daily highs, last quote)". The high-water mark is now the highest daily close since the entry
+  date (`MarketView.closes`, via `completed_closes`, which leaves out today's bar until 4 PM New York because its
+  close is the live price). The live quote no longer counts, except a hand-entered manual price (it stands in for
+  a close; manual mode has no history). This drives the reached milestone, next target, SELL_TRANCHE /
+  RAISE_STOP actions, target alerts and the dated stop history. **Stop hits are unchanged** (live price ≤ stop),
+  like a broker's stop order. Long-term holdings' own stop / target badges are unchanged (they compare the last
+  price). The open positions' stop history, first rebuilt on highs the same day, was rebuilt again on closes.

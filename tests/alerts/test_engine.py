@@ -13,7 +13,7 @@ TODAY = date(2026, 11, 20)
 def _snap(last, high=None, stops=(), earnings=None):
     trades = [Trade(1, 1, "NVDA", Side.BUY, date(2026, 10, 2), D(100), D(120), initial_stop=D(114))]
     highs = [(date(2026, 10, 5), D(high))] if high else []
-    mv = {"NVDA": MarketView(last=D(last), prev_close=D(last), highs=highs, next_earnings=earnings)}
+    mv = {"NVDA": MarketView(last=D(last), prev_close=D(last), closes=highs, next_earnings=earnings)}
     return snapshot(PF, trades, list(stops), [], mv, TODAY)
 
 
@@ -57,7 +57,7 @@ def test_target_category_depends_on_suggested_sale():
     # tranche sold, stop not raised yet → only a stop move is left
     trades = [Trade(1, 1, "NVDA", Side.BUY, date(2026, 10, 2), D(100), D(120), initial_stop=D(114)),
               Trade(2, 1, "NVDA", Side.SELL, date(2026, 10, 6), D(25), D(126), lot_id=1)]
-    mv = {"NVDA": MarketView(last=D("126.50"), prev_close=D("126.50"), highs=[(date(2026, 10, 5), D("126.80"))])}
+    mv = {"NVDA": MarketView(last=D("126.50"), prev_close=D("126.50"), closes=[(date(2026, 10, 5), D("126.80"))])}
     b = evaluate(snapshot(PF, trades, [], [], mv, TODAY))
     assert kinds(b) == [AlertKind.TARGET_REACHED] and not b[0].sells and b[0].category == "TARGET_STOP"
     assert evaluate(_snap("113.90"))[0].category == "STOP_HIT"

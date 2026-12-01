@@ -23,7 +23,7 @@ class MarketView:
     last: Decimal | None = None
     prev_close: Decimal | None = None
     is_manual: bool = False
-    highs: Sequence[tuple[date, Decimal | None]] = ()
+    closes: Sequence[tuple[date, Decimal | None]] = ()  # daily closes of completed sessions (ladder triggers)
     name: str | None = None
     sector: str | None = None
     sector_manual: bool = False
@@ -357,7 +357,9 @@ def evaluate(portfolio: Portfolio, trades: Sequence[Trade], stop_changes: Sequen
         mv = market.get(pos.symbol, EMPTY_MARKET)
         views = []
         for lot in pos.lots:
-            hwm = high_water_mark(lot.entry_date, mv.highs, mv.last)
+            # milestones trigger on a daily close above the level, not an intraday cross; a hand-entered price
+            # stands in for a close (manual mode has no history)
+            hwm = high_water_mark(lot.entry_date, mv.closes, mv.last if mv.is_manual else None)
             state = evaluate_ladder(lot.ladder, lot_id=lot.id, hwm=hwm, last=mv.last,
                                     current_stop=lot.current_stop, actual_sold=lot.sold)
             lv = LotView(lot, mv, state)

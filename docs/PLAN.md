@@ -284,7 +284,7 @@ Definitions:
 Prompts (sell / raise stop) happen only at the plan's milestones; the **next target** shown is always the next whole
 R above the HWM (e.g. 1-3-6 at 4.2R → target 5R, next action at 6R).
 
-- **High-water mark (HWM)** = max(daily highs in `price_history` from the entry date onward, last quote). A milestone counts as reached once the HWM crosses it, even if the price later falls back.
+- **High-water mark (HWM)** = max(daily **closes** in `price_history` from the entry date onward). Sales and stop raises are triggered by the first *close* at or above a level, never by an intraday cross or the live quote; today's bar counts only after the 4 PM New York close, and a hand-entered (manual) price counts as a close. A milestone counts as reached once the HWM crosses it, even if the price later falls back. (Stop hits still use the live price.)
 - **Highest milestone reached** = the largest milestone whose trigger ≤ HWM.
 - **Next target** = the next whole R above the HWM (at least 1R). This is the cyan pill. The next *action* level is
   the trigger of the next milestone above the highest one reached.
@@ -673,8 +673,8 @@ WORK PLAN — implement the phases in docs/PLAN.md §11 in order, meeting each p
 KEY SPECS (details in PLAN.md):
 - Schema: §5 (migrations/001_init.sql verbatim as the starting point).
 - R engine: §6.2 milestone table (M1 +1R sell 25%, stop −0.5R; M2 +2R stop to entry; M3 +3R sell 25%;
-  M4 +6R sell 25%, stop +3R; then trail: at +3kR stop to +3(k−1)R). High-water mark = max(daily highs since entry,
-  last). Tranche q = floor(N/4), runner = N − 3q.
+  M4 +6R sell 25%, stop +3R; then trail: at +3kR stop to +3(k−1)R). High-water mark = max(daily closes since entry;
+  a manual price counts as a close). Tranche q = floor(N/4), runner = N − 3q.
 - Stats: §6.3, with the closed lot as the trade unit. Profit factor shows "—" when there are no losses. Never show
   #DIV/0!.
 - Golden test §6.5 MUST pass: R 2.92, 1R 46.10, M1 stop 41.72, lot R 1.05 and 2.00, expectancy 1.52,

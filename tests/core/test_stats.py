@@ -93,7 +93,7 @@ def test_open_position_metrics():
     trades = [buy(1, "NVDA", date(2026, 10, 2), 100, "120", "114")]
     cash = [CashEvent(1, 1, date(2026, 10, 1), CashKind.DEPOSIT, D(50000))]
     mv = {"NVDA": MarketView(last=D("127"), prev_close=D("125"),
-                             highs=[(date(2026, 10, 5), D("126.20"))])}
+                             closes=[(date(2026, 10, 5), D("126.20"))])}
     snap = evaluate(pf, trades, [], cash, mv, date(2026, 11, 19))
     p = snap.positions[0]
     assert snap.value == snap.market_value == D(12700)  # positions only; deposits are ignored

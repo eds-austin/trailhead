@@ -226,7 +226,8 @@ class Ladder:
 
 def high_water_mark(entry_date: date, highs: Iterable[tuple[date, Decimal | None]],
                     last: Decimal | None) -> Decimal | None:
-    """max(daily highs from entry date onward, last quote)."""
+    """max(daily values from the entry date onward, `last`). The snapshot passes daily closes (milestones trigger
+    on a close above the level) and `last` only for a hand-entered price."""
     best = last
     for d, h in highs:
         if h is None or d < entry_date:
@@ -277,3 +278,47 @@ def evaluate_ladder(ladder: Ladder, *, lot_id: int | None, hwm: Decimal | None, 
             actions.append(ActionDue(ActionKind.RAISE_STOP, lot_id, None, ladder_stop, reached.name))
     return LadderState(ladder, hwm, reached, nxt, next_target, ladder_stop, current_stop, expected,
                        actual_sold, remaining, actions, next_r)
+
+
+@dataclass(frozen=True)
+class StopStep:
+    """One raise the ladder calls for: the stop after milestone `name`, dated the day the price first reached it."""
+
+    date: date
+    stop: Decimal
+    name: str
+
+
+def ladder_stop_steps(ladder: Ladder, entry_date: date, closes: Iterable[tuple[date, Decimal | None]],
+                      last: Decimal | None, today: date, until: date | None = None) -> list[StopStep]:
+    """Every stop raise the ladder has called for so far, in order, each dated the first day the price **closed**
+    at or above its milestone's trigger (today when only `last`, a hand-entered price, has reached it). Milestones
+    that leave the stop where it was (1-3-6 at 3R stays at break-even) are skipped. `until` (a closed lot's last
+    sale) ignores later prices."""
+    days = [(d, h) for d, h in closes if h is not None and d >= entry_date and (until is None or d <= until)]
+    hwm = high_water_mark(entry_date, days, None if until is not None else last)
+    reached = ladder.highest_reached(hwm)
+    out: list[StopStep] = []
+    prev = ladder.stop_for(ladder.milestone(0))
+    for i in range(1, reached.index + 1):
+        m = ladder.milestone(i)
+        stop = ladder.stop_for(m)
+        if stop <= prev:
+            continue
+        trigger = ladder.trigger(m)
+        hit = next((d for d, h in days if trigger is not None and h >= trigger), None)  # type: ignore[operator]
+        out.append(StopStep(hit or today, stop, m.name))
+        prev = stop
+    return out
+
+
+def steps_to_record(steps: Iterable[StopStep], current_stop: Decimal,
+                    last_change: date | None) -> list[StopStep]:
+    """The raises still missing: those above the current stop, never dated before the latest stop change already
+    recorded (so the new ones always come after it and the last one becomes the current stop)."""
+    out = []
+    for st in steps:
+        if st.stop > current_stop:
+            out.append(st if last_change is None or st.date >= last_change else
+                       StopStep(last_change, st.stop, st.name))
+    return out

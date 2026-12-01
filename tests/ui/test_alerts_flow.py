@@ -34,8 +34,13 @@ def test_manual_price_below_stop_raises_stop_hit(ctx, window):
 
 
 def test_confirm_stop_writes_stop_change(ctx, window):
+    from trailhead.core.models import Bar
+
     p, tab = _setup(ctx, window)
     ctx.repos.market.upsert_quote(Quote("NVDA", D("126.50"), D(125), datetime(2026, 11, 20, 10), "yfinance"))
+    ctx.events.market_updated.emit()
+    assert not tab.snapshot.positions[0].actions  # above 1R only intraday: nothing to do until a close
+    ctx.repos.market.upsert_bars("NVDA", [Bar(date(2026, 11, 19), D(125), D(127), D(124), D("126.50"), 1)])
     ctx.events.market_updated.emit()
     pv = tab.snapshot.positions[0]
     assert {a.kind.value for a in pv.actions} == {"SELL_TRANCHE", "RAISE_STOP"}

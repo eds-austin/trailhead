@@ -159,3 +159,38 @@ def test_odd_r_levels_exact():
 ])
 def test_next_tranche_is_one_quarter_at_a_time(n, sold, expected):
     assert Ladder(D(10), D(9), D(n)).next_tranche(D(sold)) == expected
+
+
+def _psx_highs():
+    """PSX: entry 156.84, stop 140.84 (R 16). 1R 172.84, 2R 188.84, 3R 204.84, 6R 252.84."""
+    return [(date(2026, 2, 10), D(160)), (date(2026, 3, 12), D(173)), (date(2026, 3, 30), D(189)),
+            (date(2026, 7, 17), D(205)), (date(2026, 9, 2), D(253)), (date(2026, 9, 3), D(260))]
+
+
+def test_ladder_stop_steps_date_each_raise_by_its_trigger():
+    from trailhead.core.r_engine import Ladder, ladder_stop_steps
+
+    lad = Ladder(D("156.84"), D("140.84"), D(16), "1-3-6")
+    steps = ladder_stop_steps(lad, date(2026, 2, 6), _psx_highs(), D("242.12"), date(2026, 11, 27))
+    # 1R → −0.5R, 2R → break-even, 3R leaves it at break-even (skipped), 6R → 3R
+    assert [(s.date, s.stop, s.name) for s in steps] == [
+        (date(2026, 3, 12), D("148.84"), "M1"), (date(2026, 3, 30), D("156.84"), "M2"),
+        (date(2026, 9, 2), D("204.84"), "M4")]
+    # a closed lot ignores prices after its last sale
+    closed = ladder_stop_steps(lad, date(2026, 2, 6), _psx_highs(), None, date(2026, 11, 27),
+                               until=date(2026, 4, 1))
+    assert [s.stop for s in closed] == [D("148.84"), D("156.84")]
+    # reached only by today's live quote: dated today
+    live = ladder_stop_steps(lad, date(2026, 2, 6), [(date(2026, 2, 10), D(160))], D(175), date(2026, 11, 27))
+    assert [(s.date, s.stop) for s in live] == [(date(2026, 11, 27), D("148.84"))]
+
+
+def test_steps_to_record_skip_what_is_in_place_and_never_backdate_past_a_change():
+    from trailhead.core.r_engine import Ladder, ladder_stop_steps, steps_to_record
+
+    lad = Ladder(D("156.84"), D("140.84"), D(16), "1-3-6")
+    steps = ladder_stop_steps(lad, date(2026, 2, 6), _psx_highs(), None, date(2026, 11, 27))
+    assert [s.stop for s in steps_to_record(steps, D("140.84"), None)] == [D("148.84"), D("156.84"), D("204.84")]
+    after_manual = steps_to_record(steps, D("150"), date(2026, 4, 5))  # a hand-set 150 on Apr 5
+    assert [(s.date, s.stop) for s in after_manual] == [(date(2026, 4, 5), D("156.84")),
+                                                        (date(2026, 9, 2), D("204.84"))]

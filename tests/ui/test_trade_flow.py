@@ -104,6 +104,14 @@ def test_column_state_remembered(ctx, window):
     assert tab2.view.isColumnHidden(1)
 
 
+def _close(symbol, ctx, price, day=None):
+    from datetime import date
+
+    from trailhead.core.models import Bar
+
+    ctx.repos.market.upsert_bars(symbol, [Bar(day or date(2026, 11, 19), D(price), D(price), D(price), D(price), 1)])
+
+
 def test_exit_plan_123_saved_and_drives_actions(ctx, window):
     from datetime import datetime
 
@@ -120,6 +128,7 @@ def test_exit_plan_123_saved_and_drives_actions(ctx, window):
     assert d.levels_line.text().endswith("3R 40.00")  # 1-2-3 shows 1R, 2R, 3R
     assert d.submit()
     assert ctx.repos.trades.get(d.result_trades[0].id).exit_plan == "1-2-3"
+    _close("XNCR", ctx, "35.10", ctx.today())  # milestones trigger on a daily close, not the live quote
     ctx.repos.market.upsert_quote(Quote("XNCR", D("35.10"), D(35), datetime(2026, 11, 20, 10), "yfinance"))
     ctx.events.market_updated.emit()
     pv = tab.snapshot.positions[0]
@@ -139,6 +148,7 @@ def test_suggested_tranche_is_next_quarter_even_when_two_are_due(ctx, window):
     b = ctx.repos.trades.add(Trade(None, p.id, "CSTM", Side.BUY, date(2025, 12, 4), D(80), D("18.28"),
                                    initial_stop=D("15.28")))
     ctx.repos.trades.add(Trade(None, p.id, "CSTM", Side.SELL, date(2026, 1, 5), D(20), D("21.28"), lot_id=b.id))
+    _close("CSTM", ctx, "37")  # milestones trigger on a daily close, not the live quote
     ctx.repos.market.upsert_quote(Quote("CSTM", D("37"), D("36"), datetime(2026, 11, 20, 10), "yfinance"))
     ctx.events.market_updated.emit()
     pv = tab.snapshot.positions[0]
