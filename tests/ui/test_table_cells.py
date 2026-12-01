@@ -173,3 +173,23 @@ def test_event_numbers_count_across_lots(ctx, window):
              m.index(r, COL_INDEX["status"], parent).data(CELL_ROLE).text) for r in range(m.rowCount(parent))]
     assert rows == [("▲ BUY  #1", "lot #1"), ("▲ BUY  #2", "lot #2"), ("▼ SELL  #1", "lot #2"),
                     ("▲ STOP  #1", "lot #1"), ("▼ SELL  #2", "lot #1"), ("▲ STOP  #2", "lot #2")]
+
+
+def test_target_chip_shows_a_target_pending_the_close(ctx, window):
+    p = ctx.repos.portfolios.create(Portfolio(None, "Swing", D(100000)))
+    ctx.repos.trades.add(Trade(None, p.id, "XNCR", Side.BUY, date(2026, 10, 22), D(100), D("25.63"),
+                               initial_stop=D("20.63"), strategy="Pullback"))
+    ctx.repos.market.upsert_quote(Quote("XNCR", D("31.00"), D(30), datetime(2026, 11, 20, 10), "yfinance"))
+    ctx.events.portfolios_changed.emit()
+    window.show_page(f"portfolio:{p.id}")
+    m = window.current_tab().model
+    cell = m.index(0, COL_INDEX["target"]).data(CELL_ROLE)
+    assert cell.text == "30.63"  # 1R; no close above it yet
+    assert (cell.state, cell.sub) == ("pending", "1.2% above")
+    tip = m.index(0, COL_INDEX["target"]).data(Qt.ItemDataRole.ToolTipRole)
+    assert tip.startswith("XNCR is above 30.63 today. Targets count on the close")
+
+    ctx.repos.market.upsert_quote(Quote("XNCR", D("30.00"), D(30), datetime(2026, 11, 20, 11), "yfinance"))
+    ctx.events.market_updated.emit()
+    cell = m.index(0, COL_INDEX["target"]).data(CELL_ROLE)
+    assert cell.state != "pending" and cell.sub == "+2.1%"

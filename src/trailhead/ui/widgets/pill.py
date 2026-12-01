@@ -15,12 +15,13 @@ GAP = 6
 
 
 def pill_colors(kind: str, state: str = "normal") -> tuple[QColor, QColor, QColor]:
-    """(fill, text, sub-text) for a pill kind ('stop'|'target') and state ('normal'|'near'|'hit')."""
+    """(fill, text, sub-text) for a pill kind ('stop'|'target') and state ('normal'|'near'|'hit'|'pending').
+    'pending' (target only): the price is above the target intraday and it counts on the close."""
     p = theme.palette()
     base = getattr(p, kind)
     if state == "hit":
         return QColor(p.negative), QColor(p.text_on_accent), QColor(p.text_on_accent)
-    if state == "near" and kind == "stop":
+    if (state == "near" and kind == "stop") or (state == "pending" and kind == "target"):
         return QColor(base), QColor(p.text_on_accent), QColor(p.text_on_accent)
     return QColor(tokens.soft(p, kind)), QColor(base), QColor(p.text_muted)
 

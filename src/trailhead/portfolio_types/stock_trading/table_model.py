@@ -43,7 +43,7 @@ COLUMNS: list[Column] = [
     Column("mkt_value", "Mkt value", "r", 104),
     Column("pct_port", "% port.", "r", 66),
     Column("stop", "Stop", "r", 142, tooltip="Current stop (highest among open lots) and % distance from last"),
-    Column("target", "Next target", "r", 142, tooltip="Next milestone target (lowest among open lots) and % distance"),
+    Column("target", "Next target", "r", 176, tooltip="Next milestone target (lowest among open lots) and % distance"),
     Column("r_now", "R now", "r", 72, tooltip="Unrealized R of open lots"),
     Column("unreal", "Unreal. P/L", "r", 104),
     Column("real", "Real. P/L", "r", 100),
@@ -56,8 +56,8 @@ COLUMNS: list[Column] = [
 ]
 COL_INDEX = {c.key: i for i, c in enumerate(COLUMNS)}
 # Bump when default column widths change so saved layouts pick up the new widths for those columns.
-COLUMNS_REV = 4
-RESIZED_IN_REV = {2: ("symbol", "stop", "target"), 3: ("action",), 4: ("status",)}
+COLUMNS_REV = 5
+RESIZED_IN_REV = {2: ("symbol", "stop", "target"), 3: ("action",), 4: ("status",), 5: ("target",)}
 
 
 @dataclass
@@ -426,6 +426,9 @@ class PositionsTreeModel(QAbstractItemModel):
             if closed or pv.next_target is None:
                 return Cell(fmt.DASH, "num", "faint")
             pct, _r = pv.target_distance
+            if pv.target_pending:  # above the target intraday: say so in words as well as the solid fill
+                return Cell(fmt.price(pv.next_target), "pill", sub=f"{fmt.pct(-pct)} above" if pct is not None
+                            else "", state="pending", data="target")
             sub = fmt.signed_pct(pct) if pct is not None else ""
             return Cell(fmt.price(pv.next_target), "pill", sub=sub, data="target")
         if key == "r_now":
@@ -493,8 +496,12 @@ class PositionsTreeModel(QAbstractItemModel):
             lv = pv.target_view
             st = lv.state
             action_px = fmt.price(lv.lot.ladder.trigger(st.next_milestone))
-            return (f"Next target {st.next_r}R ({fmt.price(st.next_target)}) — lot #{lv.lot.no}, "
+            text = (f"Next target {st.next_r}R ({fmt.price(st.next_target)}) — lot #{lv.lot.no}, "
                     f"{lv.lot.exit_plan} plan\nNext action at {st.next_milestone.label} ({action_px})")
+            if pv.target_pending:
+                text = (f"{pv.symbol} is above {fmt.price(st.next_target)} today. Targets count on the close: if it "
+                        f"closes at or above it, {st.next_r}R is reached.\n" + text)
+            return text
         return None
 
 

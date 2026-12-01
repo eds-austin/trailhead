@@ -127,6 +127,7 @@ Layout rules:
 - **Target pill:** `target_bg_soft` fill, `target` text, a ◆ glyph, then the distance.
 - When the price is within `near_stop_pct` of the stop, the stop pill switches to a solid `stop` fill with `text_on_accent` text.
 - **STOP HIT:** a solid `negative` fill.
+- **Target above, pending the close:** when the live price is at or above the next target (targets count on a daily close), the target pill switches to a solid `target` fill with `text_on_accent` text, and its distance reads "1.8% above".
 
 ### 5.3 Badges
 Uppercase `caption`, `radius_sm`, padding 2/6, soft tint background plus colored text:

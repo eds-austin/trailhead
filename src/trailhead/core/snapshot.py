@@ -164,6 +164,12 @@ class PositionView:
         return self._dist(self.stop, self.stop_view)
 
     @property
+    def target_pending(self) -> bool:
+        """The live price is at or above the next target, which only counts on a close: likely reached today."""
+        return (not self.is_closed and self.last is not None and self.next_target is not None
+                and self.last >= self.next_target)
+
+    @property
     def target_distance(self) -> tuple[Decimal | None, Decimal | None]:
         return self._dist(self.next_target, self.target_view)
 

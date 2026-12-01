@@ -442,3 +442,8 @@ Choices made where PLAN.md / DESIGN_SYSTEM.md were silent or ambiguous.
   column shows only Open / Closed (and sorts that way); a hit stop is shown by the red row tint and the red stop
   chip in the Stop column, which already carried it. `PositionView.status` still reports STOP_HIT for alerts and
   the row tint. Long-term holdings keep their own "Stop hit" status.
+- **Target chip highlights a likely close above it (2026-12-01, user request).** Targets still count only on a
+  daily close, but when the live price is at or above the next target during the day, the Next target chip
+  turns solid cyan (like a near stop), its distance reads "1.8% above", and its tooltip explains that the target
+  is reached if the price closes there (`PositionView.target_pending`). After the close counts, the next target
+  moves up and the chip returns to normal.
