@@ -11,6 +11,7 @@ from PySide6.QtGui import QColor, QFontMetrics, QPainter, QPen, QPolygonF
 from PySide6.QtWidgets import (
     QAbstractItemView,
     QHeaderView,
+    QSizePolicy,
     QStyle,
     QStyledItemDelegate,
     QStyleOptionViewItem,
@@ -235,17 +236,40 @@ def paint_error_bar(qp: QPainter, xe: float, y: float, x0: float | None, x1: flo
 
 
 class RangeLegend(QWidget):
-    """Key for the R range column, shown in the toolbar while the Performance table is."""
+    """Key for the R range column, shown in the toolbar while the Performance table is. When the toolbar is short of
+    room it gives way before the switches beside it: shorter labels, then the symbols alone (the tooltip explains)."""
 
     ITEMS = [("trades", "One closed trade's R"), ("bar", "Expectancy and its ≈95% range")]
+    SHORT = [("trades", "Trade R"), ("bar", "Expectancy ±95%")]
 
     def __init__(self, parent=None):
         super().__init__(parent)
         self.setToolTip(TOOLTIPS[C_RANGE])
-        fm = QFontMetrics(theme.font("caption"))
         self._glyph_w = {"trades": 22, "bar": 30}
-        w = sum(self._glyph_w[k] + tokens.SPACE[2] + fm.horizontalAdvance(t) for k, t in self.ITEMS)
-        self.setFixedSize(int(w + tokens.SPACE[4] * (len(self.ITEMS) - 1)) + 2, 20)
+        self.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Fixed)
+        self.setFixedHeight(20)
+
+    def _width(self, items: list[tuple[str, str]] | None) -> int:
+        fm = QFontMetrics(theme.font("caption"))
+        keys = [k for k, _ in self.ITEMS]
+        texts = [t for _, t in items] if items else ["" for _ in keys]
+        w = sum(self._glyph_w[k] + (tokens.SPACE[2] + fm.horizontalAdvance(t) if t else 0)
+                for k, t in zip(keys, texts, strict=True))
+        return int(w + tokens.SPACE[4] * (len(keys) - 1)) + 2
+
+    def sizeHint(self) -> QSize:  # noqa: N802
+        return QSize(self._width(self.ITEMS), 20)
+
+    def minimumSizeHint(self) -> QSize:  # noqa: N802
+        return QSize(self._width(None), 20)
+
+    def _labels(self) -> list[tuple[str, str]]:
+        """The longest labels that fit the width the toolbar gives the legend."""
+        if self.width() >= self._width(self.ITEMS):
+            return self.ITEMS
+        if self.width() >= self._width(self.SHORT):
+            return self.SHORT
+        return [(k, "") for k, _ in self.ITEMS]
 
     def paintEvent(self, _e) -> None:  # noqa: N802
         p = theme.palette()
@@ -254,18 +278,21 @@ class RangeLegend(QWidget):
         qp.setFont(theme.font("caption"))
         fm = QFontMetrics(qp.font())
         x, y = 1.0, self.height() / 2
-        for key, text in self.ITEMS:
+        for key, text in self._labels():
             gw = self._glyph_w[key]
             if key == "trades":
                 paint_trade_dot(qp, x + 4, y, 1)
                 paint_trade_dot(qp, x + 12, y, -1)
             else:
                 paint_error_bar(qp, x + gw / 2, y, x + 1, x + gw - 1, p.accent)
-            x += gw + tokens.SPACE[2]
-            qp.setPen(QColor(p.text_muted))
-            qp.drawText(QRectF(x, 0, fm.horizontalAdvance(text) + 2, self.height()),
-                        Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft, text)
-            x += fm.horizontalAdvance(text) + tokens.SPACE[4]
+            x += gw
+            if text:
+                x += tokens.SPACE[2]
+                qp.setPen(QColor(p.text_muted))
+                qp.drawText(QRectF(x, 0, fm.horizontalAdvance(text) + 2, self.height()),
+                            Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft, text)
+                x += fm.horizontalAdvance(text)
+            x += tokens.SPACE[4]
         qp.end()
 
 

@@ -168,6 +168,9 @@ class PortfolioTab(QWidget):
         bar.addStretch(1)
         self.range_legend = RangeLegend()
         bar.addWidget(self.range_legend)
+        # the switches keep their full width; the legend (above) gives way when the toolbar is short of room
+        for seg in (self.view_mode, self.group_by):
+            seg.setMinimumWidth(seg.sizeHint().width())
         bar.addSpacing(tokens.SPACE[4])
         self.count_label = label("", role="muted")
         bar.addWidget(self.count_label)

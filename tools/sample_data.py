@@ -112,7 +112,7 @@ def main(out: Path) -> None:
                        [(START, 150), (date(2026, 4, 6), 160), (date(2026, 5, 4), 168.1), (date(2026, 6, 22), 184.3),
                         (date(2026, 7, 24), 171), (TODAY, 190)])
 
-    def buy(sym, d, n, px, stop, strat="Breakout", tf="Daily", plan="1-3-6"):
+    def buy(sym, d, n, px, stop, strat="Breakout", tf="Weekly/Daily", plan="1-3-6"):
         return r.trades.add(Trade(None, sw.id, sym, Side.BUY, d, D(n), D(str(px)), initial_stop=D(str(stop)),
                                   strategy=strat, timeframe=tf, exit_plan=plan))
 
@@ -120,12 +120,12 @@ def main(out: Path) -> None:
         r.trades.add(Trade(None, sw.id, b.symbol, Side.SELL, d, D(n), D(str(px)), lot_id=b.id,
                            exit_reason="STOP" if stop_out else None))
 
-    w = buy("W", date(2026, 2, 2), 48, 43.18, 40.26, "Pullback", "Weekly")
+    w = buy("W", date(2026, 2, 2), 48, 43.18, 40.26, "Pullback", "Monthly/Weekly")
     sell(w, date(2026, 2, 20), 12, 46.10)
     sell(w, date(2026, 4, 15), 36, 52.00)
     crm = buy("CRM", date(2026, 3, 2), 40, 250, 238)
     sell(crm, date(2026, 3, 19), 40, 237.50, stop_out=True)
-    orcl = buy("ORCL", date(2026, 4, 6), 120, 160, 152, "Breakout", "Weekly")
+    orcl = buy("ORCL", date(2026, 4, 6), 120, 160, 152, "Breakout", "Monthly/Weekly")
     sell(orcl, date(2026, 5, 4), 30, 168.10)
     sell(orcl, date(2026, 6, 22), 30, 184.30)
     sell(orcl, date(2026, 7, 24), 60, 171.00)
@@ -133,12 +133,39 @@ def main(out: Path) -> None:
     sell(nv, date(2026, 7, 10), 15, 128.40)
     sell(nv, date(2026, 9, 14), 15, 145.00)
     r.stops.add(StopChange(None, nv.id, date(2026, 9, 14), D(136), StopReason.LADDER_CONFIRMED))
-    ms = buy("MSFT", date(2026, 8, 3), 48, 402, 386, "Pullback", "Daily")
+    ms = buy("MSFT", date(2026, 8, 3), 48, 402, 386, "Pullback", "Daily/Hourly")
     sell(ms, date(2026, 9, 2), 12, 425.50)
     r.stops.add(StopChange(None, ms.id, date(2026, 9, 2), D(402), StopReason.LADDER_CONFIRMED))
     buy("AXON", date(2026, 10, 6), 24, 610, 580)
-    an = buy("ANET", date(2026, 9, 21), 160, 104, 98, "Breakout", "Weekly")
+    an = buy("ANET", date(2026, 9, 21), 160, 104, 98, "Breakout", "Monthly/Weekly")
     sell(an, date(2026, 10, 29), 40, 112.20)
+
+    # more closed trades, so the statistics and the Performance view have something to compare
+    closed = [  # symbol, name, sector, strategy, time frame, plan, (buy date, price, stop, shares), sales
+        ("AAPL", "Apple Inc.", "Technology", "Pullback", "Weekly/Daily", "1-3-6",
+         (date(2026, 1, 12), 230, 222, 124), [(date(2026, 1, 29), 31, 238.00), (date(2026, 2, 20), 93, 230.00, True)]),
+        ("TSLA", "Tesla, Inc.", "Consumer Cyclical", "Reversion", "Daily/Hourly", "1-2-3",
+         (date(2026, 3, 9), 210, 198, 80), [(date(2026, 3, 16), 80, 197.00, True)]),
+        ("COST", "Costco Wholesale Corporation", "Consumer Defensive", "Pullback", "Monthly/Weekly", "1-3-6",
+         (date(2026, 2, 17), 900, 860, 24), [(date(2026, 3, 20), 6, 940.00), (date(2026, 5, 15), 6, 1020.00),
+                                             (date(2026, 6, 30), 12, 990.00)]),
+        ("AMD", "Advanced Micro Devices, Inc.", "Technology", "Breakout", "Daily/Hourly", "1-2-3",
+         (date(2026, 5, 11), 140, 134, 164), [(date(2026, 5, 20), 41, 146.00), (date(2026, 6, 1), 41, 152.00),
+                                              (date(2026, 6, 10), 41, 158.00), (date(2026, 6, 24), 41, 163.50)]),
+        ("JPM", "JPMorgan Chase & Co.", "Financial Services", "Breakout", "Weekly/Daily", "1-3-6",
+         (date(2026, 7, 6), 250, 240, 100), [(date(2026, 7, 21), 100, 239.00, True)]),
+        ("LLY", "Eli Lilly and Company", "Healthcare", "Pullback", "Weekly/Daily", "1-3-6",
+         (date(2026, 8, 10), 780, 750, 32), [(date(2026, 8, 25), 8, 810.00), (date(2026, 9, 18), 24, 800.00)]),
+        ("META", "Meta Platforms, Inc.", "Communication Services", "Reversion", "Weekly/Daily", "1-3-6",
+         (date(2026, 9, 8), 600, 580, 48), [(date(2026, 9, 22), 12, 620.00), (date(2026, 10, 20), 36, 655.00)]),
+    ]
+    for sym, name, sector, strat, tf, plan, (bd, bpx, bstop, n), sales in closed:
+        anchors = [(START, bpx * 0.95), (bd, bpx), *[(sd, spx) for sd, _q, spx, *_ in sales],
+                   (TODAY, sales[-1][2] * 1.03)]
+        m[sym] = market(r, sym, name, sector, anchors)
+        b = buy(sym, bd, n, bpx, bstop, strat, tf, plan)
+        for sd, q, spx, *stop_out in sales:
+            sell(b, sd, q, spx, bool(stop_out))
 
     # ---------------------------------------------------------------- Long-term
     lt = r.portfolios.create(Portfolio(None, "Long-term", D(0), type="long_term"))
