@@ -24,7 +24,6 @@ from PySide6.QtWidgets import (
 from ...context import AppContext
 from ...core.models import Portfolio, Side, Trade
 from ...core.performance import GROUP_KEYS, group_performance
-from ...core.r_engine import StopStep, steps_to_record
 from ...core.snapshot import PortfolioSnapshot
 from ...core.stats import (
     PERIOD_LABELS,
@@ -45,15 +44,10 @@ from ...ui.widgets.price_peek import PeekController, PeekInfo
 from ...ui.widgets.search_field import SearchField
 from ...ui.widgets.segmented import Segmented
 from .kpis import KPI_CARDS, compute_kpis, open_sector_slices
+from .ladder import apply_stop_history, confirm_raises, next_sale, stop_history
 from .performance_view import PerformanceTable, RangeLegend
 from .positions_view import PositionsView
-from .service import (
-    accept_dividend,
-    add_ladder_stops,
-    apply_stop_history,
-    ladder_steps,
-    stop_history_plans,
-)
+from .service import accept_dividend
 from .table_model import COL_INDEX, COLUMNS, COLUMNS_REV, NODE_ROLE, RESIZED_IN_REV, PositionsTreeModel
 
 HIST_W = 340  # R distribution / sector panel beside the KPI strip
@@ -632,44 +626,27 @@ class PortfolioTab(QWidget):
             self._after_save(dlg.result_trades)
 
     def confirm_stops(self, pv, lot_id: int | None = None) -> int:
-        """Write LADDER_CONFIRMED stop changes for every (or one) lot with a RAISE_STOP action: one per milestone the
-        stop is behind, each dated the day the price first reached that milestone (so confirming late, or after
-        entering past trades, keeps the real history: −0.5R, then break-even, then 3R …)."""
-        from ...core.r_engine import ActionKind
+        """Confirm the ladder's due stop raise on every (or one) lot (ladder.confirm_raises dates each step)."""
         from ...ui import format as fmt
 
-        n = 0
-        new_stop = None
-        for a in pv.actions:
-            if a.kind != ActionKind.RAISE_STOP or (lot_id is not None and a.lot_id != lot_id):
-                continue
-            lot = next((lv.lot for lv in pv.lot_views if lv.lot.id == a.lot_id), None)
-            steps = ladder_steps(pv, lot, self.ctx.today()) if lot is not None else []
-            if lot is not None:
-                last = max((x.effective_date for x in lot.stops), default=None)
-                steps = steps_to_record(steps, lot.current_stop, last)
-            if not steps or steps[-1].stop != a.price:  # no price history: just today's raise
-                steps = [StopStep(self.ctx.today(), a.price, a.milestone)]  # type: ignore[arg-type]
-            add_ladder_stops(self.ctx.repos, self.snapshot.basis, pv.symbol, a.lot_id, steps)  # type: ignore[arg-type]
-            new_stop = a.price
-            n += 1
-        if n:
+        plans = confirm_raises(self.ctx.repos, self.snapshot.basis, pv, self.ctx.today(), lot_id)  # type: ignore[union-attr,arg-type]
+        if plans:
             self.ctx.data_changed(self.pid)
-            self.ctx.toast(f"{pv.symbol} stop raised → {fmt.price(new_stop)}",
+            n = len(plans)
+            self.ctx.toast(f"{pv.symbol} stop raised → {fmt.price(plans[-1].stop)}",
                            f"Confirmed on {n} lot{'s' if n > 1 else ''}", "success")
-        return n
+        return len(plans)
 
     def rebuild_stop_history(self, pv, lot_id: int | None = None) -> int:
         """Replace the ladder-confirmed stop changes of every (or one) lot with one per milestone, dated the day the
         price first reached it. Stops set by hand are kept. Returns the number of lots changed."""
         from ...ui import format as fmt
 
-        held: list = []
-        plans = stop_history_plans(pv, self.ctx.today(), lot_id, held)
+        hist = stop_history(pv, self.ctx.today(), lot_id)
         kept = "".join(f"\n\nLot #{lot.no} keeps its stop of {fmt.price(lot.current_stop)}: the ladder only reaches "
-                       "a lower stop on closing prices, and a stop is never lowered." for lot in held)
-        if not plans:
-            info(self, "Stop history", (f"{pv.symbol}'s stop history already follows the ladder." if not held
+                       "a lower stop on closing prices, and a stop is never lowered." for lot in hist.held)
+        if not hist.plans:
+            info(self, "Stop history", (f"{pv.symbol}'s stop history already follows the ladder." if not hist.held
                                         else f"{pv.symbol}'s stop history was left as it is.") + kept)
             return 0
 
@@ -677,31 +654,24 @@ class PortfolioTab(QWidget):
             return "\n".join(f"   {fmt.short_date(d)}  →  {fmt.price(v)}" for d, v in rows) or "   (none)"
 
         body = "\n\n".join(
-            f"Lot #{lot.no}: replace\n{lines([(x.effective_date, x.stop) for x in old])}\nwith\n"
-            f"{lines([(x.date, x.stop) for x in new])}" for lot, old, new in plans)
+            f"Lot #{p.lot.no}: replace\n{lines([(x.effective_date, x.stop) for x in p.remove])}\nwith\n"
+            f"{lines([(x.date, x.stop) for x in p.add])}" for p in hist.plans)
         if not confirm(self, f"Rebuild {pv.symbol} stop history?",
                        f"Each ladder raise is dated the day the price first reached its milestone. Stops you set "
                        f"by hand are kept.\n\n{body}{kept}", "Rebuild", danger=False):
             return 0
-        apply_stop_history(self.ctx.repos, self.snapshot.basis, pv.symbol, plans)
+        n = apply_stop_history(self.ctx.repos, self.snapshot.basis, pv.symbol, hist.plans)  # type: ignore[union-attr,arg-type]
         self.ctx.data_changed(self.pid)
-        self.ctx.toast(f"{pv.symbol} stop history rebuilt", f"{sum(len(n) for _, _, n in plans)} ladder raises",
-                       "success")
-        return len(plans)
+        self.ctx.toast(f"{pv.symbol} stop history rebuilt", f"{n} ladder raises", "success")
+        return len(hist.plans)
 
     def record_suggested_sell(self, pv, lot_id: int | None = None) -> None:
-        from ...core.r_engine import ActionKind
-
-        acts = [a for a in pv.actions if a.kind in (ActionKind.STOP_HIT, ActionKind.SELL_TRANCHE)
-                and (lot_id is None or a.lot_id == lot_id)]
-        a = acts[0] if acts else None
-        price = pv.last
-        if a is not None and a.kind == ActionKind.STOP_HIT:
+        """Open the dialog for the sale the ladder calls for (ladder.next_sale)."""
+        sale = next_sale(pv, lot_id)
+        if sale.stop_out:
             self.record_stop_out(pv, lot_id)
-        elif a is not None:
-            self.record_sell(a.lot_id, a.shares, pv.symbol, price)
         else:
-            self.record_sell(lot_id, None, pv.symbol, price)
+            self.record_sell(sale.lot_id, sale.shares, pv.symbol, sale.price)
 
     # ------------------------------------------------------------------ actions
     def new_entry(self, prefill: dict | None = None) -> None:
