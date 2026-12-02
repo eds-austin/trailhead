@@ -39,13 +39,13 @@ class LongTermType(PortfolioType):
         )
 
     def dashboard_summary(self, ctx: AppContext, portfolio: Portfolio, period: Period) -> DashboardSummary:
+        from ..attention import pending_by_position, settings_of
         from ..price_basis import pl_points
-        from ..stock_trading.service import dividends_by_position, pending_dividends_for
+        from .attention import attention
         from .dashboard import build_summary
 
         today = ctx.today()
         snap = load_holdings(ctx.repos, portfolio, today)
         curve = pl_points(ctx.repos, snap, today, period.start)
-        by_pos = dividends_by_position(snap, pending_dividends_for(ctx.repos, portfolio, today))
-        pending = [d for ds in by_pos.values() for d in ds]
-        return build_summary(snap, curve, period, pending)
+        divs, splits = pending_by_position(ctx.repos, portfolio, snap, today)
+        return build_summary(snap, curve, period, attention(snap, settings_of(ctx), divs, splits))

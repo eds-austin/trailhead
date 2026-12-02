@@ -3,20 +3,19 @@
 from __future__ import annotations
 
 from datetime import date, datetime
-from decimal import Decimal
 
 from PySide6.QtCore import QObject, Signal
 
+from ..core.attention import AttentionSettings
 from ..core.models import AlertRecord
 from ..data.repo import Repos
 from ..portfolio_types.long_term.service import load_holdings
 from ..portfolio_types.stock_trading.service import load_snapshot
-from .engine import Alert, AlertSettings, evaluate, evaluate_holdings
+from .engine import Alert, evaluate, evaluate_holdings
 
 
-def alert_settings(repos: Repos) -> AlertSettings:
-    s = repos.settings
-    return AlertSettings(Decimal(str(s.get("alerts.near_stop_pct") or 0.02)), int(s.get("alerts.earnings_days") or 7))
+def alert_settings(repos: Repos) -> AttentionSettings:
+    return AttentionSettings.from_settings(repos.settings.get)
 
 
 def collect_new_alerts(repos: Repos, today: date) -> list[Alert]:
@@ -48,7 +47,7 @@ class AlertService(QObject):
         self.repos = repos
         self.today_fn = today_fn
 
-    def settings(self) -> AlertSettings:
+    def settings(self) -> AttentionSettings:
         return alert_settings(self.repos)
 
     def run(self) -> list[Alert]:

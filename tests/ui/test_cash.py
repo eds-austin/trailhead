@@ -150,8 +150,8 @@ def test_dashboard_includes_cash(ctx, window):
 
     s = registry.get("cash").dashboard_summary(ctx, p, period_for(PeriodKey.YTD, TODAY))
     assert s.value == 2500 and s.open_risk is None
-    assert any("confirm interest" in a.title for a in s.attention)
-    assert any("true up" in a.title for a in s.attention)
+    assert any(a.title.startswith("Ally: Interest Oct 31") for a in s.attention)
+    assert any(a.title == "Ally: True up due" for a in s.attention)
     window.show_page("dashboard")
 
 

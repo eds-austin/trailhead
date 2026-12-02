@@ -30,3 +30,16 @@ _Avoid_: Split adjustment
 A company handing its shareholders shares of a new company, with a stated share of the parent's cost basis moving to
 the new shares from the ex-date.
 _Avoid_: Odd split, demerger
+
+## What needs doing
+
+**Attention item**:
+Something about a position or a portfolio that the user should act on now (a stop hit, a sale or stop raise due, a
+dividend or interest to confirm, a split to review) or keep an eye on (near the stop, earnings or an ex-dividend
+date coming up). The table, the ladder card, alerts and the Dashboard all show the same items.
+_Avoid_: To-do, task, warning, notification
+
+**Action**:
+What a lot's exit ladder calls for: sell a tranche, raise the stop, or sell what's left after a stop-out. Each due
+**Action** is one source of **Attention items**.
+_Avoid_: Signal, instruction

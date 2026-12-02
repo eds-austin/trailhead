@@ -110,13 +110,16 @@ calls for an action.
 
 ## Alerts
 
-| Alert | Raised when | Discord category |
-|---|---|---|
-| Stop hit | The live price is at or below the current stop | Stop hit |
-| Near stop | The price is within Near stop % above the stop | Near stop |
-| Target reached | A milestone is reached with a sale due | Target: sale suggested |
-| Target reached | A milestone is reached with only a stop raise due | Target: raise stop only |
-| Earnings soon | Earnings are within the set number of days | Earnings soon |
+| Alert | Raised when | Urgency | Discord category |
+|---|---|---|---|
+| Stop hit | The live price is at or below the current stop | Urgent | Stop hit |
+| Near stop | The price is within Near stop % above the stop | Watch | Near stop |
+| Target reached | A milestone is reached with a sale due | Due | Target: sale suggested |
+| Target reached | A milestone is reached with only a stop raise due | Due | Target: raise stop only |
+| Earnings soon | Earnings are within the set number of days | Watch | Earnings soon |
+
+Alerts use the same words as the table's Action column. Dividends, interest and split reviews appear in the tables
+and on the Dashboard but don't alert.
 
 ## Summary cards
 

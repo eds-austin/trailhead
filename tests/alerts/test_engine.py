@@ -1,7 +1,8 @@
 from datetime import date
 from decimal import Decimal as D
 
-from trailhead.alerts.engine import AlertKind, AlertSettings, date_level, evaluate
+from trailhead.alerts.engine import AlertKind, date_level, evaluate
+from trailhead.core.attention import AttentionSettings as AlertSettings
 from trailhead.core.models import Portfolio, Side, StopChange, StopReason, Trade
 from trailhead.core.price_basis import PriceBasis
 from trailhead.core.snapshot import MarketView
@@ -25,12 +26,13 @@ def kinds(alerts):
 def test_stop_hit():
     a = evaluate(_snap("113.90"))
     assert kinds(a) == [AlertKind.STOP_HIT]
-    assert a[0].level == D(114) and a[0].title == "NVDA — Stop hit"
-    assert "Sell remaining 100 sh" in a[0].message
+    assert a[0].level == D(114) and a[0].title == "NVDA — Stop hit — sell 100 sh"  # the table's wording
+    assert a[0].message == "Last $113.90 ≤ stop $114.00" and a[0].severity == "critical"
 
 
 def test_near_stop():
-    assert kinds(evaluate(_snap("116"))) == [AlertKind.NEAR_STOP]
+    (a,) = evaluate(_snap("116"))
+    assert a.kind == AlertKind.NEAR_STOP and a.severity == "info"  # nothing to do yet
     assert evaluate(_snap("116"), AlertSettings(near_stop_pct=D("0.01"))) == []
 
 

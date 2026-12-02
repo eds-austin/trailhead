@@ -51,10 +51,8 @@ from .service import (
     accept_dividend,
     add_ladder_stops,
     apply_stop_history,
-    dividends_by_position,
     ladder_steps,
     load_snapshot,
-    pending_dividends_for,
     stop_history_plans,
 )
 from .table_model import COL_INDEX, COLUMNS, COLUMNS_REV, NODE_ROLE, RESIZED_IN_REV, PositionsTreeModel
@@ -466,10 +464,17 @@ class PortfolioTab(QWidget):
         expanded = self.view.expanded_keys() if self.model.rowCount() else set()
         current_key = self._current_position_key()
         self.snapshot = load_snapshot(self.ctx.repos, self.portfolio, self.ctx.today())
-        self.model.pending_divs = dividends_by_position(
-            self.snapshot, pending_dividends_for(self.ctx.repos, self.portfolio, self.ctx.today()))
+        from ...core.attention import by_key
+        from ..attention import pending_by_position, settings_of
+        from .attention import attention
+
+        divs, splits = pending_by_position(self.ctx.repos, self.portfolio, self.snapshot, self.ctx.today())
+        items = attention(self.snapshot, settings_of(self.ctx), divs, splits)
+        self.model.pending_divs = divs
+        self.model.attention = by_key(items)
+        if self.detail is not None:
+            self.detail.attention = items
         self.model.flag_missing_prices = self.ctx.setting("market.provider") != "manual"
-        self.model.near_stop_pct = Decimal(str(self.ctx.setting("alerts.near_stop_pct") or 0.02))
         self.model.earnings_days = int(self.ctx.setting("alerts.earnings_days") or 7)
         self.model.set_snapshot(self.snapshot)
         self.view.restore_expanded(expanded)
@@ -599,6 +604,12 @@ class PortfolioTab(QWidget):
             self.confirm_dividends(node.pv)
         elif key == "stopout":
             self.record_stop_out(node.pv)
+        elif key == "split":
+            self.review_splits(node.pv.symbol)
+        elif key == "spinoff":
+            self.record_spinoff(node.pv)
+        elif key == "symbol":
+            self.change_symbol(node.pv.symbol)
         else:
             self.record_suggested_sell(node.pv)
 

@@ -28,6 +28,7 @@ from PySide6.QtWidgets import (
 )
 
 from ..context import AppContext
+from ..core.attention import AttentionItem, Kind, Urgency
 from ..core.models import Portfolio
 from ..core.stats import PERIOD_LABELS, PeriodKey, period_for
 from ..portfolio_types import registry
@@ -51,8 +52,18 @@ SUB_ROLE = Qt.ItemDataRole.UserRole + 1
 ICON_ROLE = Qt.ItemDataRole.UserRole + 2
 SPARK_ROLE = Qt.ItemDataRole.UserRole + 3
 TOTAL_ROLE = Qt.ItemDataRole.UserRole + 4
-TONE_ICONS = {"negative": "octagon-alert", "warning": "triangle-alert", "info": "calendar",
-              "positive": "circle-check"}
+def _urgency_icon(item: AttentionItem, p) -> tuple[str, str]:
+    """Icon and colour for an attention item: urgent red, due amber, watch muted (a calendar for dates), clear
+    green. Never colour alone: each urgency has its own icon."""
+    if item.urgency == Urgency.URGENT:
+        return "octagon-alert", p.negative
+    if item.urgency == Urgency.DUE:
+        return "triangle-alert", p.warning
+    if item.urgency == Urgency.CLEAR:
+        return "circle-check", p.positive
+    return ("calendar" if item.kind in (Kind.EARNINGS, Kind.EX_DIVIDEND) else "info"), p.info
+
+
 
 
 def _tone(v: Decimal | None) -> str | None:
@@ -714,12 +725,11 @@ class DashboardPage(QWidget):
         items = agg.attention(self.rows)
         if not items:
             self.attention.addWidget(label("Nothing needs attention", role="caption"))
-        colors = {"negative": p.negative, "warning": p.warning, "info": p.info, "positive": p.positive}
         for item, pf in items:
             row = QHBoxLayout()
             row.setSpacing(tokens.SPACE[2])
-            row.addWidget(_icon_label(TONE_ICONS.get(item.tone, "info"), colors.get(item.tone, p.text_muted)),
-                          0, Qt.AlignmentFlag.AlignTop)
+            icon, color = _urgency_icon(item, p)
+            row.addWidget(_icon_label(icon, color), 0, Qt.AlignmentFlag.AlignTop)
             col = QVBoxLayout()
             col.setSpacing(0)
             title = label(item.title)

@@ -1,15 +1,21 @@
-"""Pure alert engine (PLAN §9): evaluate(snapshot, settings) → alerts. No Qt, no I/O."""
+"""Pure alert engine (PLAN §9): evaluate(snapshot, settings) → alerts. No Qt, no I/O.
+
+Alerts are the portfolio's alertable attention items (core/attention.py): a stop hit, near the stop, a target
+reached, earnings soon. The text is the item's, the same the table and the Dashboard show.
+"""
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal
 from enum import StrEnum
 
-from ..core.r_engine import ActionKind
+from ..core.attention import AttentionItem, AttentionSettings, Kind, Urgency
+from ..core.metals import display_symbol
 from ..core.snapshot import PortfolioSnapshot
-from ..ui import format as fmt
+from ..portfolio_types.attention import date_level as _date_level
 
 
 class AlertKind(StrEnum):
@@ -19,7 +25,9 @@ class AlertKind(StrEnum):
     EARNINGS_SOON = "EARNINGS_SOON"
 
 
-SEVERITY = {AlertKind.STOP_HIT: "critical", AlertKind.NEAR_STOP: "warning", AlertKind.TARGET_REACHED: "info",
+# Stored alerts keep only their kind: the severity each kind's attention item has (urgent stop hit, a due target,
+# near the stop and earnings to watch).
+SEVERITY = {AlertKind.STOP_HIT: "critical", AlertKind.TARGET_REACHED: "warning", AlertKind.NEAR_STOP: "info",
             AlertKind.EARNINGS_SOON: "info"}
 SEVERITY_ORDER = {"critical": 0, "warning": 1, "info": 2}
 
@@ -36,12 +44,6 @@ ALERT_CATEGORIES: dict[str, str] = {
 
 
 @dataclass(frozen=True)
-class AlertSettings:
-    near_stop_pct: Decimal = Decimal("0.02")
-    earnings_days: int = 7
-
-
-@dataclass(frozen=True)
 class Alert:
     kind: AlertKind
     portfolio_id: int
@@ -51,10 +53,7 @@ class Alert:
     title: str
     message: str
     sells: bool = False  # a target alert that suggests selling shares
-
-    @property
-    def severity(self) -> str:
-        return SEVERITY[self.kind]
+    severity: str = "info"  # critical | warning | info, from the attention item's urgency
 
     @property
     def category(self) -> str:
@@ -63,73 +62,53 @@ class Alert:
         return self.kind.value
 
 
+DEFAULTS = AttentionSettings()
+SEVERITY_OF = {Urgency.URGENT: "critical", Urgency.DUE: "warning", Urgency.WATCH: "info"}
+KIND_OF = {Kind.STOP_HIT: AlertKind.STOP_HIT, Kind.NEAR_STOP: AlertKind.NEAR_STOP,
+           Kind.SELL: AlertKind.TARGET_REACHED, Kind.RAISE_STOP: AlertKind.TARGET_REACHED,
+           Kind.TARGET: AlertKind.TARGET_REACHED, Kind.EARNINGS: AlertKind.EARNINGS_SOON}
+
+
 def date_level(d: date) -> Decimal:
     """Encode a date as a NUMERIC alert level (yyyymmdd) so dedup works per earnings date."""
-    return Decimal(d.year * 10000 + d.month * 100 + d.day)
+    return _date_level(d)
 
 
-def evaluate(snap: PortfolioSnapshot, settings: AlertSettings = AlertSettings()) -> list[Alert]:
-    pid = snap.portfolio.id
-    assert pid is not None
+def from_items(pid: int, items: Iterable[AttentionItem]) -> list[Alert]:
+    """The alertable attention items as alerts. A lot's sale and stop raise at one milestone are one alert, as the
+    log keys it (portfolio, symbol, lot, kind, level)."""
     out: list[Alert] = []
-    for pv in snap.open_positions:
-        for lv in pv.open_views:
-            lot, st, last = lv.lot, lv.state, lv.last
-            stop = lot.current_stop
-            if last is None:
-                continue
-            if last <= stop:
-                out.append(Alert(
-                    AlertKind.STOP_HIT, pid, pv.symbol, lot.id, stop, f"{pv.symbol} — Stop hit",
-                    f"Last {fmt.price(last)} ≤ stop {fmt.price(stop)}. Sell remaining {fmt.shares(lv.remaining)} sh."))
-            elif last <= stop * (1 + settings.near_stop_pct):
-                out.append(Alert(
-                    AlertKind.NEAR_STOP, pid, pv.symbol, lot.id, stop, f"{pv.symbol} — Near stop",
-                    f"Last {fmt.price(last)} is within {fmt.pct(settings.near_stop_pct)} of stop {fmt.price(stop)}."))
-            pending = [a for a in st.actions if a.kind in (ActionKind.SELL_TRANCHE, ActionKind.RAISE_STOP)]
-            if st.reached.index >= 1 and pending:
-                trigger = lot.ladder.trigger(st.reached)
-                todo = []
-                for a in pending:
-                    if a.kind == ActionKind.SELL_TRANCHE:
-                        todo.append(f"sell {fmt.shares(a.shares)} sh")
-                    else:
-                        todo.append(f"raise stop → {fmt.price(a.price)}")
-                out.append(Alert(
-                    AlertKind.TARGET_REACHED, pid, pv.symbol, lot.id, trigger,
-                    f"{pv.symbol} — {st.reached.label} target reached",
-                    f"Lot #{lot.no} reached {fmt.price(trigger)} ({st.reached.name}). Suggested: {', '.join(todo)}.",
-                    sells=any(a.kind == ActionKind.SELL_TRANCHE for a in pending)))
-        d = pv.market.next_earnings
-        days = pv.earnings_soon_days
-        if d is not None and days is not None and 0 <= days <= settings.earnings_days:
-            when = "today" if days == 0 else "tomorrow" if days == 1 else f"in {days} days"
-            out.append(Alert(AlertKind.EARNINGS_SOON, pid, pv.symbol, None, date_level(d),
-                             f"{pv.symbol} — Earnings {when}", f"Earnings on {d.isoformat()} ({when})."))
-    out.sort(key=lambda a: (SEVERITY_ORDER[a.severity], a.symbol))
-    return out
-
-
-def evaluate_holdings(snap, settings: AlertSettings = AlertSettings()) -> list[Alert]:
-    """Long-term Holdings: optional stop and target levels (no ladder, no earnings alerts)."""
-    pid = snap.portfolio.id
-    assert pid is not None
-    out: list[Alert] = []
-    for h in snap.open_holdings:
-        if h.last is None or not h.open_lots:
+    targets: dict[tuple, list[AttentionItem]] = {}
+    for i in items:
+        kind = KIND_OF.get(i.kind)
+        if kind is None or i.symbol is None:
             continue
-        lot_id = h.open_lots[0].id  # dedup per holding and level
-        if h.stop_hit:
-            out.append(Alert(AlertKind.STOP_HIT, pid, h.symbol, lot_id, h.stop, f"{h.symbol} — Stop hit",
-                             f"Last {fmt.price(h.last)} ≤ stop {fmt.price(h.stop)} · {fmt.shares(h.open_shares)} sh"
-                             " held."))
-        elif h.stop is not None and h.last <= h.stop * (1 + settings.near_stop_pct):
-            out.append(Alert(AlertKind.NEAR_STOP, pid, h.symbol, lot_id, h.stop, f"{h.symbol} — Near stop",
-                             f"Last {fmt.price(h.last)} is within {fmt.pct(settings.near_stop_pct)} of stop "
-                             f"{fmt.price(h.stop)}."))
-        if h.target_hit:
-            out.append(Alert(AlertKind.TARGET_REACHED, pid, h.symbol, lot_id, h.target,
-                             f"{h.symbol} — Target reached",
-                             f"Last {fmt.price(h.last)} ≥ target {fmt.price(h.target)}.", sells=True))
+        if kind == AlertKind.TARGET_REACHED:
+            targets.setdefault((i.symbol, i.lot_id, i.level), []).append(i)
+            continue
+        out.append(Alert(kind, pid, i.symbol, i.lot_id, i.level, f"{display_symbol(i.symbol)} — {i.text}", i.detail,
+                         severity=SEVERITY_OF[i.urgency]))
+    for (sym, lot_id, level), group in targets.items():
+        first = min(group, key=lambda i: i.urgency)
+        out.append(Alert(AlertKind.TARGET_REACHED, pid, sym, lot_id, level,
+                         f"{display_symbol(sym)} — " + " · ".join(i.text for i in group), first.detail,
+                         sells=any(i.kind in (Kind.SELL, Kind.TARGET) for i in group),
+                         severity=SEVERITY_OF[first.urgency]))
     out.sort(key=lambda a: (SEVERITY_ORDER[a.severity], a.symbol))
     return out
+
+
+def evaluate(snap: PortfolioSnapshot, settings: AttentionSettings = DEFAULTS) -> list[Alert]:
+    """Stock Trading: alerts are the portfolio's alertable attention items."""
+    from ..portfolio_types.stock_trading.attention import attention
+
+    assert snap.portfolio.id is not None
+    return from_items(snap.portfolio.id, attention(snap, settings))
+
+
+def evaluate_holdings(snap, settings: AttentionSettings = DEFAULTS) -> list[Alert]:
+    """Long-term Holdings: the optional stop and target (no ladder, no earnings alerts)."""
+    from ..portfolio_types.long_term.attention import attention
+
+    assert snap.portfolio.id is not None
+    return from_items(snap.portfolio.id, attention(snap, settings))

@@ -102,9 +102,12 @@ def test_allocation_and_dashboard_summary():
     m = {"KO": MarketView(last=D(70), prev_close=D(69)), "GLD": MarketView(last=D(190), prev_close=D(188))}
     snap = _snap(trades, market=m)
     assert snap.allocation_by_type() == [("Income", D(7000)), ("Precious metals", D(1900))]
-    s_ = build_summary(snap, [], period_for(PeriodKey.YTD, TODAY))
+    from trailhead.core.attention import AttentionSettings
+    from trailhead.portfolio_types.long_term.attention import attention
+
+    s_ = build_summary(snap, [], period_for(PeriodKey.YTD, TODAY), attention(snap, AttentionSettings()))
     assert s_.value == D(8900) and s_.open_risk is None
-    assert s_.attention[0].title == "GLD: stop hit"
+    assert s_.attention[0].title == "GLD: Stop hit — $200.00"
     # ETFs and metals have no sector: the Dashboard's allocation falls back to the investment type
     assert {h.symbol: h.sector for h in s_.holdings} == {"KO": "Income", "GLD": "Precious metals"}
 

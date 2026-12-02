@@ -508,3 +508,19 @@ Choices made where PLAN.md / DESIGN_SYSTEM.md were silent or ambiguous.
     as the Long-term dialog already did; the realized preview uses the entry as of that day.
   - **Dividend reinvestment price** uses the real view, so a pay date before a recorded spin-off gets the actual
     price, not Yahoo's adjusted one.
+
+- **Attention items (2026-12-01, architecture review).** "What needs doing" is decided and worded once:
+  `core/attention.py` (the item type, urgencies urgent / due / watch / clear, ordering, the row helper) and one
+  builder per portfolio type (`portfolio_types/<type>/attention.py`, shared pieces in `portfolio_types/attention.py`).
+  The table's Action column (top urgent or due item, every due item's button), the ladder card (items for its lot),
+  alerts (`alerts.engine.from_items`: the alertable kinds, same log keys as before so nothing is re-announced) and the
+  Dashboard's Needs attention panel (all items; three or more dividends or interest payments, and missing prices,
+  fold into one line) all read it. Thresholds come from one `AttentionSettings`. Before, six places decided and
+  phrased it separately and had drifted. Behaviour changes:
+  - Earnings use the one "Earnings within days" setting everywhere (the Dashboard's fixed 60 days is gone).
+  - Stock Trading shows dividends to confirm on the Dashboard and split / spin-off reviews and missing prices in its
+    Action column, as Long-term did. The green all-clear line shows only when nothing is urgent or due.
+  - Alerts use the table's wording ("NVDA — Stop hit — sell 100 sh"); severity follows urgency, so a near-stop alert
+    is info and a target alert is a warning.
+  - Dividends and split reviews of positions sold since still show until answered (they did on the Dashboard only).
+  - In manual-price mode there is no "No price" item. Ex-dividend watch items stay Long-term only.

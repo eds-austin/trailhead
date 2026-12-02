@@ -123,8 +123,11 @@ period, current unrealized P/L, open risk, and a trend line of P/L over the peri
 Three panels sit below the table:
 
 - **Today's biggest moves**: the holdings that moved most today, by percentage, across all portfolios.
-- **Needs attention**: stops hit, sales and stop raises due, open risk above your limit, prices missing or out of date,
-  dividends to confirm, and earnings coming up. When nothing needs doing, it says so.
+- **Needs attention**: everything the portfolios' tables would show in their Action columns, across all portfolios,
+  most urgent first. Red is urgent (a stop hit, a cash balance below zero); amber is due (a sale or stop raise, a
+  dividend or interest to confirm, a split to review, a missing price, open risk above your limit); muted items are
+  to watch (near a stop, earnings within your **Earnings within days** setting, an ex-dividend date coming up).
+  When nothing is urgent or due, it says so.
 - **Allocation**: how your total value splits by portfolio or, with the switch, by sector.
 
 > [!NOTE]

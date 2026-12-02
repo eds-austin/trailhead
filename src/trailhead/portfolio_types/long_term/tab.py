@@ -30,7 +30,6 @@ from ...ui.widgets.search_field import SearchField
 from ...ui.widgets.segmented import Segmented
 from ..price_basis import pl_points
 from ..stock_trading.positions_view import PositionsView
-from ..stock_trading.service import dividends_by_position, pending_dividends_for
 from .allocation import AllocationBars
 from .kpis import KPI_CARDS, compute_kpis
 from .service import load_holdings
@@ -281,12 +280,13 @@ class LongTermTab(QWidget):
         self.snapshot = load_holdings(self.ctx.repos, self.portfolio, today)
         self._points = pl_points(self.ctx.repos, self.snapshot, today)  # daily P/L: the period's return
         self.model.flag_missing_prices = self.ctx.setting("market.provider") != "manual"
-        self.model.pending_divs = dividends_by_position(
-            self.snapshot, pending_dividends_for(self.ctx.repos, self.portfolio, today))
-        from ..splits import pending_splits_for
+        from ...core.attention import by_key
+        from ..attention import pending_by_position, settings_of
+        from .attention import attention
 
-        self.model.pending_splits = dividends_by_position(  # same matching: the holding open on the ex-date
-            self.snapshot, pending_splits_for(self.ctx.repos, self.portfolio, today))
+        divs, splits = pending_by_position(self.ctx.repos, self.portfolio, self.snapshot, today)
+        self.model.pending_divs, self.model.pending_splits = divs, splits
+        self.model.attention = by_key(attention(self.snapshot, settings_of(self.ctx), divs, splits))
         self.model.set_snapshot(self.snapshot)
         self.view.restore_expanded(expanded)
         if current:

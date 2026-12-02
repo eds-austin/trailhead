@@ -12,11 +12,13 @@ from typing import Any
 
 from PySide6.QtCore import QAbstractItemModel, QModelIndex, QPersistentModelIndex, Qt
 
+from ...core.attention import AttentionItem, Kind, Urgency, actionable
 from ...core.cash import AccountView, CashSnapshot, Flow, InterestProposal
 from ...core.models import CASH_KIND_LABELS, CashTxnKind
 from ...core.stats import Period
 from ...ui import format as fmt
 from ..stock_trading.table_model import CELL_ROLE, NODE_ROLE, ROW_STATE_ROLE, SORT_ROLE, Cell, Column
+from .attention import account_key
 
 COLUMNS: list[Column] = [
     Column("name", "Account", "l", 180),
@@ -123,6 +125,7 @@ class CashAccountsModel(QAbstractItemModel):
         self.linked: dict[int, list[tuple[str, date]]] = {}
         self.transfer_names: dict[int, str] = {}  # txn id → the account on the other side of a transfer
         self._m: dict[int, dict[str, Any]] = {}  # per account: figures computed once per rebuild
+        self.attention: dict[str | None, list[AttentionItem]] = {}  # account key → its attention items
 
     # ---------------------------------------------------------------- loading
     def set_snapshot(self, snap: CashSnapshot | None) -> None:
@@ -372,15 +375,12 @@ class CashAccountsModel(QAbstractItemModel):
             props = self.proposals(v)
             stale = self.is_stale(v)
             data = (v, props, stale)
-            if v.balance < 0:
-                return Cell("Below zero", "action", badge="negative", data=data)
-            if props:
-                total = sum((p.amount for p in props), Decimal(0))
-                text = (f"Interest {_md(props[0].period_end)} ~{fmt.money(total)}" if len(props) == 1
-                        else f"{len(props)} interest payments ~{fmt.money(total)}")
-                return Cell(text, "action", badge="info", data=data)
-            if stale:
-                return Cell("True up due", "action", badge="stale", data=data)
+            acts = actionable(self.attention.get(account_key(v.id), ()))
+            if acts:  # the same text as the Dashboard's Needs attention line
+                top = acts[0]
+                badge = "negative" if top.urgency == Urgency.URGENT else "info" if top.kind == Kind.INTEREST \
+                    else "stale"
+                return Cell(top.text, "action", badge=badge, data=data)
             return Cell(" ", "action", data=data)  # blank, but hover shows the True up button
         return Cell("")
 

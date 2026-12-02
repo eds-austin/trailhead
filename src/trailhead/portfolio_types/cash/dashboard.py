@@ -5,41 +5,13 @@ from __future__ import annotations
 from datetime import date
 from decimal import Decimal
 
-from ...core.cash import TRUE_UP_STALE_DAYS, CashSnapshot
+from ...core.cash import CashSnapshot
 from ...core.models import CashTxnKind, Portfolio
 from ...core.money import ZERO
 from ...core.stats import Period
 from ...ui import format as fmt
-from ..base import AttentionItem, DashboardSummary
-
-
-def _when(d: date) -> str:
-    return f"{d:%b} {d.day}"
-
-
-def attention_items(snap: CashSnapshot) -> list[AttentionItem]:
-    out: list[AttentionItem] = []
-    for a in snap.open_accounts:
-        if a.balance < 0:
-            out.append(AttentionItem("negative", f"{a.account.name}: balance below zero",
-                                     f"{fmt.money(a.balance)} · record a deposit or true it up", (0, a.account.name)))
-    props = snap.proposals()
-    if len(props) >= 3:
-        total = sum((p.amount for p in props), ZERO)
-        out.append(AttentionItem("info", f"{len(props)} interest payments to confirm · {fmt.money(total)}",
-                                 "Cash accounts", (5,)))
-    else:
-        for p in props:
-            a = snap.get(p.account_id)
-            name = a.account.name if a else "Cash"
-            out.append(AttentionItem("info", f"{name}: confirm interest ~{fmt.money(p.amount)}",
-                                     f"Paid {_when(p.period_end)}", (5, p.period_end, name)))
-    for a in snap.stale_true_ups():
-        t = a.last_true_up
-        when = f"last {_when(t.txn_date)}" if t else "never trued up"
-        out.append(AttentionItem("warning", f"{a.account.name}: true up the balance",
-                                 f"{when} · over {TRUE_UP_STALE_DAYS} days", (3, a.account.name)))
-    return out
+from ..base import DashboardSummary
+from .attention import attention
 
 
 def interest_curve(snap: CashSnapshot, period: Period) -> list[tuple[date, Decimal]]:
@@ -79,5 +51,5 @@ def build_summary(portfolio: Portfolio, snap: CashSnapshot, period: Period) -> D
         open_risk=None,
         pl_curve=interest_curve(snap, period),
         holdings=[],
-        attention=attention_items(snap),
+        attention=attention(snap),
     )

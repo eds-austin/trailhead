@@ -9,9 +9,9 @@ from typing import Any
 
 from PySide6.QtCore import QAbstractItemModel, QModelIndex, QPersistentModelIndex, Qt
 
+from ...core.attention import AttentionItem, Kind, RowAttention, Urgency, actionable, row_attention
 from ...core.models import Side, StopChange, StopReason, Trade
 from ...core.money import ZERO
-from ...core.r_engine import ActionDue, ActionKind
 from ...core.snapshot import PortfolioSnapshot, PositionView
 from ...ui import format as fmt
 
@@ -104,37 +104,16 @@ def _number_events(pv: PositionView) -> dict[tuple[str, int], int]:
     return out
 
 
-def action_text(a: ActionDue | None, ladder_k: str | None = None) -> str:
-    if a is None:
-        return ""
-    if a.kind == ActionKind.STOP_HIT:
-        return f"Stop hit — sell {fmt.shares(a.shares)} sh"
-    if a.kind == ActionKind.SELL_TRANCHE:
-        return f"Sell {fmt.shares(a.shares)} sh @{ladder_k or a.milestone}"
-    return f"Raise stop → ${fmt.price(a.price)}"
-
-
-def _milestone_k(pv: PositionView, a: ActionDue) -> str | None:
-    for lv in pv.lot_views:
-        if lv.lot.id == a.lot_id:
-            return lv.state.reached.label
-    return None
-
-
 def action_buttons(data) -> list[tuple[str, str]]:
-    """Inline hover buttons for the Action cell. `data` is (PositionView, pending dividends)."""
-    pv, divs = data
-    kinds = {a.kind for a in pv.actions}
-    out = []
-    if ActionKind.STOP_HIT in kinds:
-        out.append(("stopout", "Record stop-out"))
-    elif ActionKind.SELL_TRANCHE in kinds:
-        out.append(("sell", "Record sell"))
-    if ActionKind.RAISE_STOP in kinds:
-        out.append(("confirm", "Confirm stop"))
-    if divs:
-        out.append(("dividend", "Confirm div"))
-    return out
+    """Inline hover buttons for the Action cell: every urgent or due item's button (`data` is a RowAttention)."""
+    return list(data.buttons) if data is not None else []
+
+
+def action_badge(item: AttentionItem) -> str:
+    """The Action cell's badge for its most important item."""
+    if item.urgency == Urgency.URGENT:
+        return "stop_hit"
+    return {Kind.DIVIDEND: "info", Kind.NO_PRICE: "stale"}.get(item.kind, "action")
 
 
 def dividend_text(divs) -> str:
@@ -155,8 +134,8 @@ class PositionsTreeModel(QAbstractItemModel):
         self._filter = "open"
         self._search = ""
         self._sort: tuple[int, Qt.SortOrder] | None = None
-        self.near_stop_pct = Decimal("0.02")
         self.pending_divs: dict[str, list] = {}  # position key → pending dividend proposals
+        self.attention: dict[str | None, list[AttentionItem]] = {}  # position key → its attention items
         self.earnings_days = 7
         self.flag_missing_prices = True  # off in manual (offline) mode
         self._show_stops = True  # stop changes as their own child rows (View › Show stop changes)
@@ -210,7 +189,7 @@ class PositionsTreeModel(QAbstractItemModel):
         pvs = self._visible_positions()
         if self._sort is not None:
             col, order = self._sort
-            pvs = self._sorted(pvs, col, order, self.pending_divs)
+            pvs = self._sorted(pvs, col, order, self._action_order())
         self._nodes = []
         for i, pv in enumerate(pvs):
             node = _Node("position", pv, i)
@@ -346,12 +325,26 @@ class PositionsTreeModel(QAbstractItemModel):
             return "stop_hit"
         if pv.is_closed:
             return "closed"
-        if pv.top_action is not None:
+        if actionable(self.attention.get(pv.key, ())):
             return "action"
         return None
 
+    def row_attention(self, pv: PositionView) -> RowAttention | None:
+        from .attention import stop_hit_text
+
+        return row_attention(self.attention.get(pv.key, ()), stop_hit_text)
+
+    def _action_order(self) -> dict[str, tuple]:
+        """Position key → how its Action cell sorts (most urgent first)."""
+        out = {}
+        for key, items in self.attention.items():
+            acts = actionable(items)
+            if key is not None and acts:
+                out[key] = (acts[0].urgency, acts[0].sort)
+        return out
+
     def _sort_value_for(self, pv: PositionView, key: str):
-        return self._sort_value(pv, key, self.pending_divs)
+        return self._sort_value(pv, key, self._action_order())
 
     @staticmethod
     def _sort_value(pv: PositionView, key: str, divs: dict | None = None):
@@ -380,7 +373,7 @@ class PositionsTreeModel(QAbstractItemModel):
             "earnings": None if closed else pv.market.next_earnings,
             "div_yield": pv.market.div_yield,
             "days": pv.days_held,
-            "action": pv.top_action.priority if pv.top_action else (9 if pv.key in divs else None),
+            "action": divs.get(pv.key),
         }[key]
 
     def _cell(self, pv: PositionView, key: str) -> Cell:
@@ -418,8 +411,8 @@ class PositionsTreeModel(QAbstractItemModel):
             if closed or pv.stop is None:
                 return Cell(fmt.DASH, "num", "faint")
             pct, _r = pv.stop_distance
-            state = "hit" if pv.stop_hit else (
-                "near" if pv.last is not None and pv.last <= pv.stop * (1 + self.near_stop_pct) else "normal")
+            near = any(i.kind == Kind.NEAR_STOP for i in self.attention.get(pv.key, ()))
+            state = "hit" if pv.stop_hit else "near" if near else "normal"
             sub = fmt.signed_pct(pct) if pct is not None else ""
             return Cell(fmt.price(pv.stop), "pill", sub=sub, state=state, data="stop")
         if key == "target":
@@ -458,14 +451,10 @@ class PositionsTreeModel(QAbstractItemModel):
         if key == "days":
             return Cell(str(pv.days_held) if pv.days_held is not None else fmt.DASH, "num")
         if key == "action":
-            a = pv.top_action
-            divs = self.pending_divs.get(pv.key, [])
-            if a is None and not divs:
+            ra = self.row_attention(pv)
+            if ra is None:
                 return Cell("", "action")
-            if a is None:
-                return Cell(dividend_text(divs), "action", badge="info", data=(pv, divs))
-            kind = "stop_hit" if a.kind == ActionKind.STOP_HIT else "action"
-            return Cell(action_text(a, _milestone_k(pv, a)), "action", badge=kind, data=(pv, divs))
+            return Cell(ra.text, "action", badge=action_badge(ra.top), data=ra)
         return Cell("")
 
     def _tooltip(self, pv: PositionView, key: str) -> str | None:
@@ -482,12 +471,11 @@ class PositionsTreeModel(QAbstractItemModel):
         if key in ("status", "last") and pv.last is None and not pv.is_closed:
             return (f"No price for {pv.symbol}. Yahoo Finance may spell it differently (BRK-B, not BRK.B): "
                     "double-click to find its symbol.")
-        if key == "action" and (pv.actions or self.pending_divs.get(pv.key)):
+        if key == "action" and actionable(self.attention.get(pv.key, ())):
             names = {lv.lot.id: f"lot #{lv.lot.no}" for lv in pv.lot_views}
-            lines = [f"{action_text(a, _milestone_k(pv, a))} ({names.get(a.lot_id, '')})" for a in pv.actions]
-            lines += [f"Dividend {fmt.money(d.amount)}: {fmt.shares(d.shares)} sh × {d.amount_per_share}"
-                      f" (ex {fmt.short_date(d.ex_date)})" for d in self.pending_divs.get(pv.key, [])]
-            return "\n".join(lines)
+            return "\n".join(f"{i.text}" + (f" ({names[i.lot_id]})" if i.lot_id in names else "")
+                             + (f" · {i.detail}" if i.detail else "")
+                             for i in actionable(self.attention.get(pv.key, ())))
         if key == "stop" and pv.stop_view is not None:
             lv = pv.stop_view
             return (f"Current stop {fmt.price(lv.lot.current_stop)} (lot #{lv.lot.no})\n"
@@ -680,7 +668,7 @@ __all__ = [
     "ZERO",
     "Cell",
     "PositionsTreeModel",
-    "action_text",
+    "action_badge",
     "child_cell",
     "dividend_text",
     "lot_label",

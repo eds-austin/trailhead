@@ -9,6 +9,7 @@ from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QScrollArea, QVBoxLayout, QWidget
 
 from ...context import AppContext
+from ...core.attention import AttentionItem, Kind, Urgency, actionable
 from ...core.money import cents
 from ...core.price_basis import View
 from ...core.r_engine import ActionKind
@@ -28,7 +29,8 @@ class LadderCard(QFrame):
     confirm = Signal(int)  # lot id
     record_sell = Signal(int)
 
-    def __init__(self, lv: LotView, near_pct: Decimal):
+    def __init__(self, lv: LotView, items: list[AttentionItem]):
+        """`items`: the portfolio's attention items for this lot."""
         super().__init__()
         self.setProperty("role", "ladder-card")
         p = theme.palette()
@@ -48,8 +50,8 @@ class LadderCard(QFrame):
 
         pills = QHBoxLayout()
         pills.setSpacing(tokens.SPACE[2])
-        stop_state = "hit" if lv.stop_hit else ("near" if lv.last is not None and lv.last <= lot.current_stop *
-                                                (1 + near_pct) else "normal")
+        near = any(i.kind == Kind.NEAR_STOP for i in items)
+        stop_state = "hit" if lv.stop_hit else "near" if near else "normal"
         pills.addWidget(LevelPill("stop", fmt.price(lot.current_stop), "current", stop_state))
         pills.addWidget(LevelPill("target", fmt.price(st.next_target), f"{st.next_r}R"))
         pills.addStretch(1)
@@ -95,11 +97,10 @@ class LadderCard(QFrame):
         if acts:
             row = QHBoxLayout()
             row.setSpacing(tokens.SPACE[2])
-            top = st.top_action
-            kind = "stop_hit" if top and top.kind == ActionKind.STOP_HIT else "action"
-            from .table_model import action_text
-
-            row.addWidget(Badge(action_text(top, st.reached.label), kind))
+            due = actionable(items)
+            if due:
+                top = due[0]
+                row.addWidget(Badge(top.text, "stop_hit" if top.urgency == Urgency.URGENT else "action"))
             row.addStretch(1)
             if ActionKind.RAISE_STOP in acts:
                 b = button(f"Confirm {fmt.price(acts[ActionKind.RAISE_STOP].price)}", "primary", size="small")
@@ -124,6 +125,7 @@ class DetailPane(QFrame):
         self.setProperty("role", "panel")
         self.pv: PositionView | None = None
         self.snap: PortfolioSnapshot | None = None
+        self.attention: list[AttentionItem] = []  # the portfolio's items, set by the tab on reload
         v = QVBoxLayout(self)
         v.setContentsMargins(tokens.SPACE[4], tokens.SPACE[3], tokens.SPACE[3], tokens.SPACE[3])
         v.setSpacing(tokens.SPACE[2])
@@ -164,8 +166,8 @@ class DetailPane(QFrame):
         self.title.setText(pv.symbol)
         self.subtitle.setText(" · ".join(x for x in (name, pv.market.sector) if x))
         self._draw_chart()
-        near = Decimal(str(self.ctx.setting("alerts.near_stop_pct") or 0.02))
-        self._set_cards([LadderCard(lv, near) for lv in pv.open_views])
+        self._set_cards([LadderCard(lv, [i for i in self.attention if i.lot_id == lv.lot.id])
+                         for lv in pv.open_views])
 
     def _set_cards(self, cards: list[LadderCard]) -> None:
         w = QWidget()

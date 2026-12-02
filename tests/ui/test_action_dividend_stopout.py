@@ -21,7 +21,7 @@ def test_dividend_confirm_from_action_cell(ctx, window):
     ctx.repos.market.upsert_dividends([Dividend("XOM", date(2026, 11, 13), D("0.99"), "y", date(2026, 11, 18))])
     ctx.data_changed(p.id)
     cell = tab.model.index(0, COL_INDEX["action"]).data(CELL_ROLE)
-    assert cell.text == "Dividend $118.80" and cell.badge == "info"
+    assert cell.text == "Confirm dividend $118.80" and cell.badge == "info"
     assert ("dividend", "Confirm div") in action_buttons(cell.data)
     pv = tab.snapshot.positions[0]
     assert tab.confirm_dividends(pv) == 1

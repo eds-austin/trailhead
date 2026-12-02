@@ -188,6 +188,10 @@ class CashTab(QWidget):
         self.model.linked = linked_names(self.ctx.repos, ids)
         self.model.transfer_names = self._transfer_names()
         self.model.period = self._period()
+        from ...core.attention import by_key
+        from .attention import attention
+
+        self.model.attention = by_key(attention(self.snapshot))
         self.model.set_snapshot(self.snapshot)
         self.view.restore_expanded(expanded)
         if current:

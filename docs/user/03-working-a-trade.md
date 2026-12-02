@@ -131,9 +131,12 @@ Trailhead checks every portfolio whenever prices refresh or your data changes, a
 - **a target is reached**, either with a sale suggested or with only a stop raise;
 - **earnings are coming up**, within the number of days set in Settings (7 by default).
 
-The bell at the top right shows how many alerts you haven't acknowledged. Click it to open the list, grouped by
-urgency; click an alert to jump to the position, or **Ack** to clear it. Each alert is raised once, so a stop that
-stays hit doesn't keep alerting.
+An alert says the same thing as the position's Action cell, for example *Stop hit — sell 9 sh*. The bell at the top
+right shows how many alerts you haven't acknowledged. Click it to open the list, grouped by urgency (a stop hit first,
+then targets, then near-stop and earnings warnings); click an alert to jump to the position, or **Ack** to clear it.
+Each alert is raised once, so a stop that stays hit doesn't keep alerting.
+
+Dividends, split reviews and cash interest show in the tables and on the Dashboard, but don't alert.
 
 ### Desktop notifications and Discord
 

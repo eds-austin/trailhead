@@ -11,12 +11,13 @@ from typing import Any
 
 from PySide6.QtCore import QAbstractItemModel, QModelIndex, QPersistentModelIndex, Qt
 
+from ...core.attention import AttentionItem, Kind, Urgency, actionable, row_attention
 from ...core.holdings import HoldingsSnapshot, HoldingView
 from ...core.metals import display_symbol, is_bullion, quantity_unit
 from ...core.models import CashEvent, Side, Trade
 from ...core.splits import looks_like_spinoff
 from ...ui import format as fmt
-from ..stock_trading.table_model import CELL_ROLE, NODE_ROLE, ROW_STATE_ROLE, SORT_ROLE, Cell, Column, dividend_text
+from ..stock_trading.table_model import CELL_ROLE, NODE_ROLE, ROW_STATE_ROLE, SORT_ROLE, Cell, Column
 
 COLUMNS: list[Column] = [
     Column("symbol", "Symbol", "l", 150),
@@ -61,20 +62,15 @@ class _Node:
     parent: _Node | None = None
 
 
+def action_badge(item: AttentionItem) -> str:
+    if item.urgency == Urgency.URGENT:
+        return "stop_hit"
+    return {Kind.TARGET: "target", Kind.DIVIDEND: "info", Kind.NO_PRICE: "stale"}.get(item.kind, "action")
+
+
 def action_buttons(data) -> list[tuple[str, str]]:
-    """Inline hover buttons for the Action cell. `data` is (HoldingView, pending dividends, pending splits)."""
-    h, divs, splits = data
-    out = []
-    if splits:
-        spin = any(looks_like_spinoff(s.ratio) for s in splits)
-        out.append(("spinoff", "Record spin-off") if spin else ("split", "Review split"))
-    if h.last is None and not h.is_closed and not is_bullion(h.symbol):
-        out.append(("symbol", "Find symbol"))
-    if h.stop_hit or h.target_hit:
-        out.append(("sell", "Record sell"))
-    if divs:
-        out.append(("dividend", "Confirm div"))
-    return out
+    """Inline hover buttons for the Action cell: every urgent or due item's button (`data` is a RowAttention)."""
+    return list(data.buttons) if data is not None else []
 
 
 def _tone(v: Decimal | None) -> str | None:
@@ -96,6 +92,7 @@ class HoldingsTreeModel(QAbstractItemModel):
         self._sort: tuple[int, Qt.SortOrder] | None = None
         self.pending_divs: dict[str, list] = {}
         self.pending_splits: dict[str, list] = {}
+        self.attention: dict[str | None, list[AttentionItem]] = {}  # holding key → its attention items
         self.flag_missing_prices = True  # off in manual (offline) mode, where prices are entered by hand
 
     # ---------------------------------------------------------------- loading
@@ -257,7 +254,7 @@ class HoldingsTreeModel(QAbstractItemModel):
             return "stop_hit"
         if h.is_closed:
             return "closed"
-        if h.target_hit:
+        if actionable(self.attention.get(h.key, ())):
             return "action"
         return None
 
@@ -287,8 +284,8 @@ class HoldingsTreeModel(QAbstractItemModel):
             "stop": h.distance(h.stop),
             "target": h.distance(h.target),
             "days": h.days_held,
-            "action": (0 if h.stop_hit else 1 if h.target_hit else 2 if h.key in self.pending_splits
-                       else 3 if h.key in self.pending_divs else None),
+            "action": (lambda acts: (acts[0].urgency, acts[0].sort) if acts else None)(
+                actionable(self.attention.get(h.key, ()))),
         }[key]
 
     def _cell(self, h: HoldingView, key: str) -> Cell:
@@ -356,22 +353,10 @@ class HoldingsTreeModel(QAbstractItemModel):
         if key == "days":
             return Cell(str(h.days_held) if h.days_held is not None else fmt.DASH, "num")
         if key == "action":
-            divs = self.pending_divs.get(h.key, [])
-            splits = self.pending_splits.get(h.key, [])
-            data = (h, divs, splits)
-            if h.stop_hit:
-                return Cell(f"Stop hit — {fmt.price(h.stop)}", "action", badge="stop_hit", data=data)
-            if h.target_hit:
-                return Cell(f"Target reached — {fmt.price(h.target)}", "action", badge="target", data=data)
-            if splits:
-                if looks_like_spinoff(splits[0].ratio):
-                    return Cell(f"Spin-off {_md(splits[0].ex_date)}?", "action", badge="action", data=data)
-                return Cell(f"Split {splits[0].label}?", "action", badge="action", data=data)
-            if divs:
-                return Cell(dividend_text(divs), "action", badge="info", data=data)
-            if h.last is None and not closed and self.flag_missing_prices:
-                return Cell("No price", "action", badge="stale", data=data)
-            return Cell("", "action")
+            ra = row_attention(self.attention.get(h.key, ()))
+            if ra is None:
+                return Cell("", "action")
+            return Cell(ra.text, "action", badge=action_badge(ra.top), data=ra)
         return Cell("")
 
     def _tooltip(self, h: HoldingView, key: str) -> str | None:

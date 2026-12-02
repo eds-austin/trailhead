@@ -40,13 +40,15 @@ class StockTradingType(PortfolioType):
         )
 
     def dashboard_summary(self, ctx: AppContext, portfolio: Portfolio, period: Period) -> DashboardSummary:
-        from decimal import Decimal
-
+        from ..attention import pending_by_position, settings_of
         from ..price_basis import pl_points
+        from .attention import attention
         from .dashboard import build_summary
 
         today = ctx.today()
         snap = load_snapshot(ctx.repos, portfolio, today)
         curve = pl_points(ctx.repos, snap, today, start=period.start)
-        warn = Decimal(str(ctx.setting("alerts.open_risk_warn_pct") or 0.06))
-        return build_summary(snap, curve, period, warn)
+        settings = settings_of(ctx)
+        divs, splits = pending_by_position(ctx.repos, portfolio, snap, today)
+        return build_summary(snap, curve, period, attention(snap, settings, divs, splits),
+                             settings.open_risk_warn_pct)

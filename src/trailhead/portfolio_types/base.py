@@ -8,6 +8,7 @@ from datetime import date
 from decimal import Decimal
 from typing import TYPE_CHECKING, Any
 
+from ..core.attention import AttentionItem
 from ..core.models import Portfolio
 
 if TYPE_CHECKING:
@@ -40,16 +41,6 @@ class Holding:
 
 
 @dataclass(frozen=True)
-class AttentionItem:
-    """A Dashboard 'Needs attention · coming up' line. tone: negative | warning | info | positive."""
-
-    tone: str
-    title: str
-    detail: str = ""
-    sort_key: tuple = ()
-
-
-@dataclass(frozen=True)
 class DashboardSummary:
     """Everything the Dashboard shows for one portfolio over a period. Money is None when unknown or not
     applicable to the portfolio type (shown as a dash)."""
@@ -66,7 +57,7 @@ class DashboardSummary:
     open_risk_warn: bool = False
     pl_curve: list[tuple[date, Decimal]] = field(default_factory=list)  # cumulative P/L within the period
     holdings: list[Holding] = field(default_factory=list)
-    attention: list[AttentionItem] = field(default_factory=list)
+    attention: list[AttentionItem] = field(default_factory=list)  # core.attention, most urgent first
 
 
 @dataclass(frozen=True)

@@ -62,7 +62,7 @@ def test_buy_dividend_reinvest_and_sell(ctx, window):
     ctx.repos.market.upsert_dividends([Dividend("KO", date(2026, 11, 13), D("0.51"), "y", date(2026, 11, 18))])
     ctx.data_changed(p.id)
     cell = tab.model.index(0, COL_INDEX["action"]).data(CELL_ROLE)
-    assert cell.text == "Dividend $51.00" and ("dividend", "Confirm div") in action_buttons(cell.data)
+    assert cell.text == "Confirm dividend $51.00" and ("dividend", "Confirm div") in action_buttons(cell.data)
     h = tab.snapshot.holdings[0]
     (d,) = tab.model.pending_divs[h.key]
     dlg = ConfirmDividendDialog(ctx, p, h, d, parent=window)
@@ -371,8 +371,9 @@ def test_bullion_in_ounces(ctx, window):
     assert tab.model.rowCount() == 1
     tab.search.setText("")
     h = tab.snapshot.holdings[0]
-    from trailhead.portfolio_types.long_term.table_model import action_buttons as ab
-    assert ("symbol", "Find symbol") not in ab((h, [], []))
+    assert h.symbol == "GC=F"
+    cell = tab.model.index(0, COL_INDEX["action"]).data(CELL_ROLE)
+    assert ("symbol", "Find symbol") not in action_buttons(cell.data)  # bullion: no symbol to find
     # selling opens in bullion mode for the holding
     sell = HoldingTradeDialog(ctx, p, tab.snapshot, prefill={"side": "SELL", "symbol": "GC=F"}, parent=tab)
     assert sell.is_bullion() and sell.metal.currentText() == "Gold"

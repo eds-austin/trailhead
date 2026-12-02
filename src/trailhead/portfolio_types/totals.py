@@ -4,16 +4,17 @@ from __future__ import annotations
 
 from collections import defaultdict
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date
 from decimal import Decimal
 
+from ..core.attention import AttentionItem, Kind
+from ..core.metals import display_symbol
 from ..core.models import Portfolio
-from .base import AttentionItem, DashboardSummary, Holding
+from ..ui import format as fmt
+from .base import DashboardSummary, Holding
 
 ZERO = Decimal(0)
-TONE_ORDER = {"negative": 0, "warning": 1, "info": 2, "positive": 3}
-
 
 def _sum_known(vals) -> Decimal | None:
     known = [v for v in vals if v is not None]
@@ -96,6 +97,32 @@ def sector_allocation(rows: Sequence[DashboardSummary]) -> tuple[list[tuple[str,
 
 
 def attention(rows: Sequence[DashboardSummary]) -> list[tuple[AttentionItem, Portfolio]]:
-    items = [(a, r.portfolio) for r in rows for a in r.attention]
-    items.sort(key=lambda x: (TONE_ORDER.get(x[0].tone, 9), x[0].sort_key, x[1].sort_order, x[1].id or 0))
+    """The Dashboard's Needs attention list: every portfolio's items, most urgent first. Three or more of the same
+    confirmation in a portfolio (dividends, interest) fold into one line, and missing prices into one."""
+    items: list[tuple[AttentionItem, Portfolio]] = []
+    for r in rows:
+        for item in _fold(r.attention):
+            items.append((item, r.portfolio))
+    items.sort(key=lambda x: (x[0].urgency, x[0].sort, x[1].sort_order, x[1].id or 0, x[0].title))
     return items
+
+
+FOLD = {Kind.DIVIDEND: "dividends to confirm", Kind.INTEREST: "interest payments to confirm"}
+
+
+def _fold(items: Sequence[AttentionItem]) -> list[AttentionItem]:
+    out = [i for i in items if i.kind not in FOLD and i.kind != Kind.NO_PRICE]
+    for kind, noun in FOLD.items():
+        group = [i for i in items if i.kind == kind]
+        if len(group) >= 3:
+            names = sorted({i.symbol or "" for i in group})
+            total = sum((i.amount or Decimal(0) for i in group), Decimal(0))
+            out.append(replace(group[0], symbol=None, text=f"{len(group)} {noun} · {fmt.money(total)}",
+                               detail=", ".join(names[:6]) + (" …" if len(names) > 6 else "")))
+        else:
+            out += group
+    missing = [i for i in items if i.kind == Kind.NO_PRICE]
+    if missing:
+        names = ", ".join(display_symbol(i.symbol or "") for i in missing)
+        out.append(replace(missing[0], symbol=None, text=f"No price for {names}"))
+    return out

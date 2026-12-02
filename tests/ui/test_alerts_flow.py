@@ -74,7 +74,7 @@ def test_stop_hit_goes_to_discord_when_selected(ctx, window, qtbot):
     assert [a.kind.value for a in window.run_alerts()] == ["STOP_HIT"]
     qtbot.waitUntil(lambda: len(sent) == 1, timeout=3000)
     u, body = sent[0]
-    assert u == url and [e["title"] for e in body["embeds"]] == ["NVDA — Stop hit"]
+    assert u == url and [e["title"] for e in body["embeds"]] == ["NVDA — Stop hit — sell 100 sh"]
     assert body["embeds"][0]["footer"]["text"] == "Swing"
 
 
