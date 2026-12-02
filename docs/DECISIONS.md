@@ -459,3 +459,12 @@ Choices made where PLAN.md / DESIGN_SYSTEM.md were silent or ambiguous.
   turns solid cyan (like a near stop), its distance reads "1.8% above", and its tooltip explains that the target
   is reached if the price closes there (`PositionView.target_pending`). After the close counts, the next target
   moves up and the chip returns to normal.
+
+- **Alerts with the app closed (2026-12-01, user request): `trailhead --check-alerts`.** No window: refreshes prices
+  like F5 (`run_refresh`), evaluates every portfolio with the same engine and the same `alerts_log` dedup as the app
+  (`alerts.service.collect_new_alerts`), posts the new ones in the Discord categories chosen in Settings, prints a
+  summary and exits 1 when prices or Discord failed. Whichever of the app or the command finds an alert first
+  announces it; it still waits unread in the app's bell. `--market-hours` does nothing outside weekdays 9:25 AM –
+  4:30 PM New York time (late enough for the close that triggers targets), so a timer can fire every 15 minutes in
+  any time zone; `--no-refresh` uses stored prices. No desktop notifications from it. systemd user units in
+  `packaging/systemd/`.

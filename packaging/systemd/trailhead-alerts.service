@@ -1,0 +1,13 @@
+# Trailhead alerts with the app closed: refresh prices, post new alerts to Discord.
+# Install (user units):
+#   cp packaging/systemd/trailhead-alerts.* ~/.config/systemd/user/
+#   systemctl --user daemon-reload && systemctl --user enable --now trailhead-alerts.timer
+# Logs: journalctl --user -u trailhead-alerts
+[Unit]
+Description=Trailhead: check alerts and post them to Discord
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=%h/.local/bin/trailhead --check-alerts --market-hours
+TimeoutStartSec=5min

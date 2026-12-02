@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import date, datetime
 from decimal import Decimal
 
 from PySide6.QtCore import QObject, Signal
@@ -12,6 +12,31 @@ from ..data.repo import Repos
 from ..portfolio_types.long_term.service import load_holdings
 from ..portfolio_types.stock_trading.service import load_snapshot
 from .engine import Alert, AlertSettings, evaluate, evaluate_holdings
+
+
+def alert_settings(repos: Repos) -> AlertSettings:
+    s = repos.settings
+    return AlertSettings(Decimal(str(s.get("alerts.near_stop_pct") or 0.02)), int(s.get("alerts.earnings_days") or 7))
+
+
+def collect_new_alerts(repos: Repos, today: date) -> list[Alert]:
+    """Evaluate every portfolio and keep the alerts not logged before (they are logged now). Shared by the app and
+    the headless `trailhead --check-alerts`, so an alert is announced once whichever finds it first."""
+    fresh: list[Alert] = []
+    cfg = alert_settings(repos)
+    now = datetime.now().replace(microsecond=0)
+    for p in repos.portfolios.list():
+        if p.type == "stock_trading":
+            alerts = evaluate(load_snapshot(repos, p, today), cfg)
+        elif p.type == "long_term":
+            alerts = evaluate_holdings(load_holdings(repos, p, today), cfg)
+        else:
+            continue
+        for a in alerts:
+            rec = AlertRecord(None, a.portfolio_id, a.symbol, a.lot_id, a.kind.value, a.level, a.message, now)
+            if repos.alerts.insert_if_new(rec) is not None:
+                fresh.append(a)
+    return fresh
 
 
 class AlertService(QObject):
@@ -24,25 +49,10 @@ class AlertService(QObject):
         self.today_fn = today_fn
 
     def settings(self) -> AlertSettings:
-        s = self.repos.settings
-        return AlertSettings(Decimal(str(s.get("alerts.near_stop_pct") or 0.02)),
-                             int(s.get("alerts.earnings_days") or 7))
+        return alert_settings(self.repos)
 
     def run(self) -> list[Alert]:
-        fresh: list[Alert] = []
-        cfg = self.settings()
-        now = datetime.now().replace(microsecond=0)
-        for p in self.repos.portfolios.list():
-            if p.type == "stock_trading":
-                alerts = evaluate(load_snapshot(self.repos, p, self.today_fn()), cfg)
-            elif p.type == "long_term":
-                alerts = evaluate_holdings(load_holdings(self.repos, p, self.today_fn()), cfg)
-            else:
-                continue
-            for a in alerts:
-                rec = AlertRecord(None, a.portfolio_id, a.symbol, a.lot_id, a.kind.value, a.level, a.message, now)
-                if self.repos.alerts.insert_if_new(rec) is not None:
-                    fresh.append(a)
+        fresh = collect_new_alerts(self.repos, self.today_fn())
         if fresh:
             self.new_alerts.emit(fresh)
             self.changed.emit()

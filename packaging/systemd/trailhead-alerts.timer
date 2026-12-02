@@ -1,0 +1,12 @@
+# Every 15 minutes on weekdays; --market-hours skips runs outside 9:25 AM - 4:30 PM New York time,
+# so this works in any time zone.
+[Unit]
+Description=Trailhead: check alerts every 15 minutes on weekdays
+
+[Timer]
+OnCalendar=Mon..Fri *:00/15
+RandomizedDelaySec=60
+Persistent=false
+
+[Install]
+WantedBy=timers.target
