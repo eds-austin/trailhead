@@ -441,6 +441,8 @@ class DashboardPage(QWidget):
         v.addWidget(table_panel)
 
         # Three equal panels under the table: they share the window's width and the tallest sets the row height.
+        self.alloc_mode = Segmented([("portfolio", "Portfolio"), ("sector", "Sector")])  # sets the panel header height
+        self.alloc_mode.changed.connect(lambda _k: self._fill_allocation())
         cols = QHBoxLayout()
         cols.setSpacing(tokens.SECTION_GAP)
         for panel in (self._build_moves(), self._build_attention(), self._build_allocation()):
@@ -527,9 +529,22 @@ class DashboardPage(QWidget):
         self.legend_chips: dict[str, LegendChip] = {}
         return f
 
+    def _panel_header(self, title: str, right: QWidget | None = None) -> QWidget:
+        """Title row of the three panels under the table, all as tall as the Allocation switch, so their titles and
+        captions line up whether or not a panel has a control on the right."""
+        w = QWidget()
+        h = QHBoxLayout(w)
+        h.setContentsMargins(0, 0, 0, 0)
+        h.addWidget(label(title, font_token="body_strong"), 0, Qt.AlignmentFlag.AlignVCenter)
+        h.addStretch(1)
+        if right is not None:
+            h.addWidget(right, 0, Qt.AlignmentFlag.AlignVCenter)
+        w.setFixedHeight(self.alloc_mode.sizeHint().height())
+        return w
+
     def _build_moves(self) -> QWidget:
         f, v = _panel(tokens.SPACE[2])
-        v.addWidget(label("Today's biggest moves", font_token="body_strong"))
+        v.addWidget(self._panel_header("Today's biggest moves"))
         v.addWidget(_caption("All holdings · % change"))
         self.moves = QGridLayout()
         self.moves.setHorizontalSpacing(tokens.SPACE[3])
@@ -541,7 +556,7 @@ class DashboardPage(QWidget):
 
     def _build_attention(self) -> QWidget:
         f, v = _panel(tokens.SPACE[2])
-        v.addWidget(label("Needs attention", font_token="body_strong"))
+        v.addWidget(self._panel_header("Needs attention"))
         v.addWidget(_caption("Coming up · all portfolios"))
         self.attention = QVBoxLayout()
         self.attention.setSpacing(tokens.SPACE[2])
@@ -551,13 +566,7 @@ class DashboardPage(QWidget):
 
     def _build_allocation(self) -> QWidget:
         f, v = _panel(tokens.SPACE[2])
-        h = QHBoxLayout()
-        h.addWidget(label("Allocation", font_token="body_strong"))
-        h.addStretch(1)
-        self.alloc_mode = Segmented([("portfolio", "Portfolio"), ("sector", "Sector")])
-        self.alloc_mode.changed.connect(lambda _k: self._fill_allocation())
-        h.addWidget(self.alloc_mode)
-        v.addLayout(h)
+        v.addWidget(self._panel_header("Allocation", self.alloc_mode))
         self.alloc_sub = label("", role="caption")
         self.alloc_sub.setWordWrap(True)
         v.addWidget(self.alloc_sub)
