@@ -563,12 +563,12 @@ def child_cell(node: _Node, key: str) -> Cell:
         r_now = None if lv is None else lv.current_r
         cells = {
             "symbol": Cell(fmt.short_date(t.trade_date), "num", "muted"),
-            "sector": Cell(f"▲ BUY  #{node.seq or '?'}", "side", "positive"),
+            "sector": Cell(f"▲ {'SPIN-OFF' if t.spinoff_of else 'BUY'}  #{node.seq or '?'}", "side", "positive"),
             "status": Cell(f"lot #{lot.no if lot else '?'}", "muted"),
             "strategy": Cell(" · ".join(x for x in (t.strategy, t.timeframe, lot.exit_plan if lot else None) if x)
                              or fmt.DASH, "muted"),
             "shares": Cell(fmt.shares(t.shares), "num"),  # shares bought in this transaction
-            "avg_entry": Cell(fmt.price(t.price), "num"),
+            "avg_entry": Cell(fmt.price(lot.entry if lot else t.price), "num"),  # after a spin-off: its prices
             # the initial stop: later stops are on the STOP rows below, the current one on the position row
             "stop": Cell(fmt.price(lot.initial_stop if lot else t.initial_stop), "num", "faint" if closed else "muted"),
             "r_now": Cell(fmt.r_mult(r_now) if r_now is not None else "", "signed", _signed_tone(r_now)),
@@ -581,8 +581,8 @@ def child_cell(node: _Node, key: str) -> Cell:
         return cells.get(key, empty)
     lv = _lot_view(node, t.lot_id)
     lot = lv.lot if lv else None
-    pl = t.shares * (t.price - lot.entry) if lot else None
-    rr = pl / (lot.shares * lot.r) if lot is not None and pl is not None else None
+    pl = t.shares * (t.price - lot.entry_at(t.trade_date)) if lot else None  # a spin-off cuts the entry from its date
+    rr = pl / (lot.shares * lot.r_at(t.trade_date)) if lot is not None and pl is not None else None
     cells = {
         "symbol": Cell(fmt.short_date(t.trade_date), "num", "muted"),
         "sector": Cell(f"▼ SELL  #{node.seq or '?'}", "side", "negative"),
@@ -644,9 +644,17 @@ def _child_tooltip(node: _Node) -> str | None:
     lot_no = lv.lot.no if lv else "?"
     if t.side == Side.BUY and t.initial_stop is not None:
         r = t.price - t.initial_stop
-        return (f"{t.symbol} BUY #{node.seq or '?'} (lot #{lot_no}): {fmt.shares(t.shares)} @ {fmt.price(t.price)}\n"
+        lot = lv.lot if lv else None
+        spun = ""
+        if lot is not None and lot.basis_cuts:
+            spun = (f"\nAfter the spin-off{'s' if len(lot.basis_cuts) > 1 else ''} on "
+                    + ", ".join(fmt.short_date(on) for on, _p, _n in lot.basis_cuts)
+                    + f": entry {fmt.price(lot.entry)}, initial stop {fmt.price(lot.initial_stop)}, "
+                    f"R/share {fmt.price(lot.r)} (×{lot.scale:.4f}); initial risk now {fmt.money(lot.risk_dollars)}")
+        return (f"{t.symbol} {'SPIN-OFF' if t.spinoff_of else 'BUY'} #{node.seq or '?'} (lot #{lot_no}): "
+                f"{fmt.shares(t.shares)} @ {fmt.price(t.price)}\n"
                 f"Initial stop {fmt.price(t.initial_stop)}"
-                f" · R/share {fmt.price(r)} · initial risk {fmt.money(r * t.shares)}"
+                f" · R/share {fmt.price(r)} · initial risk {fmt.money(r * t.shares)}" + spun
                 + _stop_history(lv) + (f"\n{t.notes}" if t.notes else ""))
     if t.side == Side.SELL:
         return (f"{t.symbol} SELL #{node.seq or '?'}{' (stop-out)' if t.is_stop_out else ''}: "

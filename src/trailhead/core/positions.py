@@ -67,10 +67,29 @@ class Lot:
     def entry_date(self) -> date:
         return self.buy.trade_date
 
+    def scale_at(self, d: date) -> Decimal:
+        """Spin-off price scale on day d: a spin-off cuts the parent's price by its share of value, and in Stock
+        Trading the lot's stop and ladder (in prices) move down with it (1 = none)."""
+        if not self.basis_cuts:
+            return Decimal(1)
+        return self.entry_at(d) / self.buy.price
+
+    @property
+    def scale(self) -> Decimal:
+        return self.scale_at(date.max)
+
     @property
     def initial_stop(self) -> Decimal:
+        """In today's prices: scaled with the entry after a spin-off (see `scale_at`)."""
         assert self.buy.initial_stop is not None
-        return self.buy.initial_stop
+        if not self.basis_cuts:
+            return self.buy.initial_stop
+        return self.buy.initial_stop * self.scale
+
+    def r_at(self, d: date) -> Decimal:
+        """R per share in day d's prices."""
+        assert self.buy.initial_stop is not None
+        return (self.buy.price - self.buy.initial_stop) * self.scale_at(d)
 
     @property
     def shares(self) -> Decimal:
@@ -113,8 +132,12 @@ class Lot:
 
     @property
     def risk_dollars(self) -> Decimal:
-        """Initial $ risk: N × R."""
-        return self.shares * self.r
+        """Initial $ risk: N × R. A spin-off moves the risk of the shares held then to the new company in the same
+        proportion as their cost, so the parent keeps R × (N − cost moved / entry) and the total is unchanged."""
+        if not self.basis_cuts:
+            return self.shares * self.r
+        assert self.buy.initial_stop is not None
+        return (self.buy.price - self.buy.initial_stop) * (self.shares - self.basis_moved / self.buy.price)
 
     @property
     def realized_pl(self) -> Decimal:

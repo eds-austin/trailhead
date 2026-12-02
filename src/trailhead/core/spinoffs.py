@@ -4,6 +4,10 @@ new shares: the parent lots held on the ex-date get a per-share basis cut, and t
 
 Sells before the ex-date keep the original cost. The provider's adjustment of the parent's earlier prices and
 per-share dividends (Yahoo records FDX's spin-off as a 1.241 'split') is undone with `price_factor`.
+
+Stock Trading works in the parent's prices after the spin-off: the lot's entry, stops and ladder are scaled by
+(1 − cost_pct) and so are the earlier closes and bars its milestones and chart use (`scale_closes`, `scale_bars`),
+while realized P/L stays in dollars (`Lot.entry_at`). The new company's lot carries the same share of the risk.
 """
 
 from __future__ import annotations
@@ -62,7 +66,51 @@ def basis_cuts(lots: Iterable, spinoffs: Sequence[Spinoff]) -> list[BasisCut]:
             per = lot.entry_at(day) * s.cost_pct
             cut = BasisCut(lot.id, lot.symbol, s.ex_date, per, held)
             lot.basis_cuts.append((cut.on, cut.per_share, cut.shares))
+            # stops set before the ex-date were in the old prices (Long-term lots have none)
+            keep = ONE - s.cost_pct
+            lot.stops = [replace(sc, stop=sc.stop * keep) if sc.effective_date < s.ex_date else sc
+                         for sc in lot.stops]
             out.append(cut)
+    return out
+
+
+def _pre_factor(s: Spinoff) -> Decimal:
+    """Turns the provider's closes before the ex-date into the parent's post-spin-off prices: undo the provider's
+    own scaling (`price_factor`), then apply the user's (1 − cost_pct)."""
+    return (s.price_factor or ONE) * (ONE - s.cost_pct)
+
+
+def scale_factor(spinoffs: Sequence[Spinoff], symbol: str, d: date) -> Decimal:
+    """Product of (1 − cost_pct) of the symbol's spin-offs after day d: a price typed on day d × this = the same
+    level in today's prices."""
+    f = ONE
+    for s in spinoffs:
+        if s.parent == symbol and d < s.ex_date:
+            f *= ONE - s.cost_pct
+    return f
+
+
+def scale_closes(closes: Mapping[str, Sequence[tuple[date, Decimal | None]]], spinoffs: Sequence[Spinoff]
+                 ) -> dict[str, list[tuple[date, Decimal | None]]]:
+    """Stock Trading: the parent's earlier closes in its post-spin-off prices (milestones, high-water mark)."""
+    out = {sym: list(rows) for sym, rows in closes.items()}
+    for s in spinoffs:
+        if s.parent not in out:
+            continue
+        f = _pre_factor(s)
+        out[s.parent] = [(d, px * f if px is not None and d < s.ex_date else px) for d, px in out[s.parent]]
+    return out
+
+
+def scale_bars(bars: Sequence, symbol: str, spinoffs: Sequence[Spinoff]) -> list:
+    """Stock Trading chart: the parent's earlier daily bars in its post-spin-off prices."""
+    out = list(bars)
+    for s in spinoffs:
+        if s.parent != symbol:
+            continue
+        f = _pre_factor(s)
+        out = [replace(b, **{k: (getattr(b, k) * f if getattr(b, k) is not None else None)
+                             for k in ("open", "high", "low", "close")}) if b.date < s.ex_date else b for b in out]
     return out
 
 
@@ -90,4 +138,5 @@ def restore_closes(closes: Mapping[str, Mapping[date, Decimal]], spinoffs: Seque
     return out
 
 
-__all__ = ["ZERO", "BasisCut", "Spinoff", "basis_cuts", "default_cost_pct", "restore_closes", "restore_dividends"]
+__all__ = ["ZERO", "BasisCut", "Spinoff", "basis_cuts", "default_cost_pct", "restore_closes", "restore_dividends",
+           "scale_bars", "scale_closes", "scale_factor"]

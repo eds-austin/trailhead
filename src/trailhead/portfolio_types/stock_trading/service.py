@@ -11,12 +11,15 @@ from ...core.snapshot import MarketView, PortfolioSnapshot, evaluate
 from ...data.repo import Repos
 
 
-def market_views(repos: Repos, first_dates: dict[str, date]) -> dict[str, MarketView]:
+def market_views(repos: Repos, first_dates: dict[str, date], spinoffs=()) -> dict[str, MarketView]:
+    """`spinoffs` (Stock Trading): a parent's earlier closes in its post-spin-off prices, like its lots."""
+    from ...core.spinoffs import scale_closes
+
     symbols = list(first_dates)
     quotes = repos.market.get_quotes(symbols)
     instruments = repos.market.get_instruments(symbols)
     since = min(first_dates.values()) if first_dates else None
-    closes = completed_closes(repos, symbols, since)
+    closes = scale_closes(completed_closes(repos, symbols, since), spinoffs)
     out: dict[str, MarketView] = {}
     for s in symbols:
         q = quotes.get(s)
@@ -71,8 +74,9 @@ def load_snapshot(repos: Repos, portfolio: Portfolio, today: date) -> PortfolioS
     trades, splits = adjusted_trades(repos, portfolio.id)  # earlier trades in post-split shares
     stops = adjusted_stops(repos, portfolio.id, trades, splits)
     cash = repos.cash.list(portfolio.id)
-    mv = market_views(repos, first_buy_dates(trades))
-    return evaluate(portfolio, trades, stops, cash, mv, today)
+    spinoffs = repos.spinoffs.list(portfolio.id)
+    mv = market_views(repos, first_buy_dates(trades), spinoffs)
+    return evaluate(portfolio, trades, stops, cash, mv, today, spinoffs)
 
 
 def pending_dividends_for(repos: Repos, portfolio: Portfolio, today: date):
@@ -153,15 +157,23 @@ def stop_history_plans(pv, today: date, lot_id: int | None = None, held: list | 
     return plans
 
 
-def add_ladder_stops(repos: Repos, portfolio_id: int, symbol: str, lot_id: int, steps) -> None:
-    """Store LADDER_CONFIRMED stops as typed: a raise dated before an applied split is kept in that day's
-    (pre-split) prices, as the display divides it back."""
-    from ...core.models import StopChange, StopReason
+def stop_as_stored(repos: Repos, portfolio_id: int, symbol: str, on: date, stop: Decimal) -> Decimal:
+    """A stop in today's prices, dated `on`, in that day's prices: before an applied split or a spin-off the
+    display scales it back."""
+    from ...core.spinoffs import scale_factor
     from ...core.splits import split_factor
 
-    splits = repos.splits.list(portfolio_id)
+    return (stop * split_factor(repos.splits.list(portfolio_id), symbol, on)
+            / scale_factor(repos.spinoffs.list(portfolio_id), symbol, on))
+
+
+def add_ladder_stops(repos: Repos, portfolio_id: int, symbol: str, lot_id: int, steps) -> None:
+    """Store LADDER_CONFIRMED stops as typed: a raise dated before an applied split or a spin-off is kept in that
+    day's prices, as the display scales it back."""
+    from ...core.models import StopChange, StopReason
+
     for st in steps:
-        repos.stops.add(StopChange(None, lot_id, st.date, st.stop * split_factor(splits, symbol, st.date),
+        repos.stops.add(StopChange(None, lot_id, st.date, stop_as_stored(repos, portfolio_id, symbol, st.date, st.stop),
                                    StopReason.LADDER_CONFIRMED))
 
 

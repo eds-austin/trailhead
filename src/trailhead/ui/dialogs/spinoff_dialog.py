@@ -15,7 +15,7 @@ from ...core.money import dsum
 from ...core.spinoffs import default_cost_pct
 from ...core.splits import looks_like_spinoff
 from ...data.repo import RepoError
-from ...portfolio_types.spinoffs import record_spinoff
+from ...portfolio_types.spinoffs import record_spinoff, record_trading_spinoff, trading_child_lot
 from .. import format as fmt
 from .. import theme
 from ..widgets.common import label
@@ -23,7 +23,7 @@ from ..widgets.number_edit import NumberEdit
 from .base import AppDialog, FieldGrid, inset_panel
 
 
-def provider_spinoff(ctx: AppContext, holding: HoldingView) -> tuple[date, Decimal] | None:
+def provider_spinoff(ctx: AppContext, holding) -> tuple[date, Decimal] | None:
     """The latest odd-ratio 'split' the provider lists for the parent while held: Yahoo's record of a spin-off."""
     done = {s.ex_date for s in ctx.repos.spinoffs.list(holding.position.lots[0].buy.portfolio_id)
             if s.parent == holding.symbol}
@@ -35,6 +35,8 @@ def provider_spinoff(ctx: AppContext, holding: HoldingView) -> tuple[date, Decim
 
 
 class SpinoffDialog(AppDialog):
+    """`holding` is a Long-term HoldingView or a Stock Trading PositionView (both have .symbol and .position)."""
+
     def __init__(self, ctx: AppContext, portfolio: Portfolio, holding: HoldingView, parent: QWidget | None = None):
         super().__init__(f"{holding.symbol} spin-off", parent, width=520, primary_text="Record spin-off")
         self.ctx, self.portfolio, self.holding = ctx, portfolio, holding
@@ -42,7 +44,12 @@ class SpinoffDialog(AppDialog):
         found = provider_spinoff(ctx, holding)
         self.factor = found[1] if found else None
         self.factor_date = found[0] if found else None
-        msg = label(f"The new company's shares join this portfolio as a holding, and part of {holding.symbol}'s "
+        self.trading = portfolio.type == "stock_trading"
+        msg = label(f"The new company's shares join this portfolio as their own lot, with the same share of "
+                    f"{holding.symbol}'s cost and initial risk. From the ex-date, {holding.symbol}'s entry, stops and "
+                    "ladder are in its lower post-spin-off prices. Your P/L doesn't change on the day."
+                    if self.trading else
+                    f"The new company's shares join this portfolio as a holding, and part of {holding.symbol}'s "
                     "cost basis moves to them. Total value and return don't change on the day.", role="muted")
         msg.setWordWrap(True)
         self.body.addWidget(msg)
@@ -99,7 +106,7 @@ class SpinoffDialog(AppDialog):
     def _basis(self) -> Decimal:
         day = self._ex() - timedelta(days=1)
         total = Decimal(0)
-        for lot in self.holding.lots:
+        for lot in self.holding.position.lots:
             if lot.entry_date > day:
                 continue
             held = lot.shares - dsum(s.shares for s in lot.sells if s.trade_date <= day)
@@ -126,6 +133,26 @@ class SpinoffDialog(AppDialog):
             return
         moved = basis * pct / 100
         text = f"{h.symbol} cost {fmt.money(basis)} → {fmt.money(basis - moved)}\n{child}: cost {fmt.money(moved)}"
+        if self.trading:
+            keep = 1 - pct / 100
+            lots = [lot for lot in h.position.lots if lot.entry_date < self._ex() and not lot.is_closed]
+            if lots:
+                lot = lots[0]
+                text = (f"{h.symbol} entry {fmt.price(lot.entry)} → {fmt.price(lot.entry * keep)} · initial stop "
+                        f"{fmt.price(lot.initial_stop)} → {fmt.price(lot.initial_stop * keep)}"
+                        + (f" (lot #{lot.no})" if len(lots) > 1 else "") + f"\n{child}: cost {fmt.money(moved)}")
+            if n:
+                try:
+                    buy, stop = trading_child_lot(h.position.lots, h.symbol, 0, "X", self._ex(), n, pct / 100)
+                except RepoError:
+                    buy, stop = None, None
+                if buy is not None:
+                    text += (f" = {fmt.shares(n)} sh @ {fmt.price(buy.price)}, initial stop "
+                             f"{fmt.price(buy.initial_stop)}"
+                             + (f", stop {fmt.price(stop)} (as raised on {h.symbol})" if stop is not None else "")
+                             + f"\nInitial risk {fmt.money(n * (buy.price - buy.initial_stop))}")  # type: ignore[operator]
+            self.line.setText(text)
+            return
         if n:
             text += f" for {fmt.shares(n)} sh = {fmt.price(moved / n)} per share"
         self.line.setText(text)
@@ -147,8 +174,9 @@ class SpinoffDialog(AppDialog):
             g.set_error("ex", "Cannot be in the future")
             return False
         try:
-            self.result = record_spinoff(self.ctx.repos, self.portfolio.id, self.holding, child, self._ex(), n,  # type: ignore[arg-type]
-                                         pct / 100, self.factor if self._ex() == self.factor_date else None)
+            record = record_trading_spinoff if self.trading else record_spinoff
+            self.result = record(self.ctx.repos, self.portfolio.id, self.holding, child, self._ex(), n,  # type: ignore[arg-type]
+                                 pct / 100, self.factor if self._ex() == self.factor_date else None)
         except RepoError as e:
             self.show_error(str(e))
             return False

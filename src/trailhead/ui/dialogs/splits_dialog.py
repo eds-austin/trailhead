@@ -117,7 +117,7 @@ class SplitsDialog(AppDialog):
             apply.clicked.connect(lambda _=False, pp=p, ss=s: self._record(pp, ss.symbol, ss.ex_date, ss.ratio, True))
             ign = button("Already in my numbers", "primary" if spin else "ghost", size="small")
             extra = []
-            if spin and p.type == "long_term":
+            if spin and p.type in ("long_term", "stock_trading"):
                 so = button("Record spin-off…", "primary", size="small")
                 so.setToolTip("Add the new company's shares and move part of the cost basis to them")
                 so.clicked.connect(lambda _=False, pp=p, ss=s: self._spinoff(pp, ss))
@@ -162,12 +162,17 @@ class SplitsDialog(AppDialog):
 
     def _spinoff(self, p: Portfolio, s) -> None:
         from ...portfolio_types.long_term.service import load_holdings
-        from ...portfolio_types.stock_trading.service import dividends_by_position
+        from ...portfolio_types.stock_trading.service import dividends_by_position, load_snapshot
         from .spinoff_dialog import SpinoffDialog
 
-        snap = load_holdings(self.ctx.repos, p, self.ctx.today())
-        key = next((k for k, v in dividends_by_position(snap, [s]).items() if v), None)
-        h = snap.holding(key) if key else None
+        if p.type == "stock_trading":
+            tsnap = load_snapshot(self.ctx.repos, p, self.ctx.today())
+            key = next((k for k, v in dividends_by_position(tsnap, [s]).items() if v), None)
+            h = tsnap.position(key) if key else None
+        else:
+            snap = load_holdings(self.ctx.repos, p, self.ctx.today())
+            key = next((k for k, v in dividends_by_position(snap, [s]).items() if v), None)
+            h = snap.holding(key) if key else None
         if h is None:
             self.show_error(f"No {s.symbol} holding was found on {fmt.short_date(s.ex_date)}")
             return

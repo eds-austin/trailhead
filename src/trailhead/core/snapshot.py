@@ -354,8 +354,14 @@ def position_dividends(position: Position, cash_events: Iterable[CashEvent]) -> 
 
 
 def evaluate(portfolio: Portfolio, trades: Sequence[Trade], stop_changes: Sequence[StopChange],
-             cash_events: Sequence[CashEvent], market: Mapping[str, MarketView], today: date) -> PortfolioSnapshot:
+             cash_events: Sequence[CashEvent], market: Mapping[str, MarketView], today: date,
+             spinoffs: Sequence = ()) -> PortfolioSnapshot:
+    """`spinoffs` (core.spinoffs.Spinoff) scale the parent lots from their ex-dates; the market closes must be in
+    the same post-spin-off prices (core.spinoffs.scale_closes)."""
+    from .spinoffs import basis_cuts
+
     lots = build_lots(trades, stop_changes)
+    basis_cuts(lots, spinoffs)
     positions = build_positions(lots)
     lot_views: dict[int, LotView] = {}
     pviews: list[PositionView] = []

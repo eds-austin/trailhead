@@ -871,6 +871,11 @@ class PortfolioTab(QWidget):
             node.stop.lot_id if node.kind == "stop" else None)
         m.addAction("Rebuild stop history from ladder…", lambda: self.rebuild_stop_history(pv, hist_lot))
         m.addAction("Stock splits…", lambda: self.review_splits(pv.symbol))
+        spun = self._spinoffs_of(pv)
+        for so in spun:
+            m.addAction(f"Undo spin-off of {so.child}", lambda so=so: self.undo_spinoff(so))
+        if not spun or not pv.is_closed:
+            m.addAction("Record spin-off…", lambda: self.record_spinoff(pv))
         m.addAction("Change symbol…", lambda: self.change_symbol(pv.symbol))
         m.addAction("Override price…", lambda: self.override_price(pv.symbol))
         m.addAction("Edit sector…", lambda: self.edit_sector(pv.symbol))
@@ -890,6 +895,36 @@ class PortfolioTab(QWidget):
 
         if SectorDialog(self.ctx, symbol, parent=self.window()).exec():
             self.ctx.events.market_updated.emit()  # every tab / the dashboard shows the new sector
+
+    def _spinoffs_of(self, pv) -> list:
+        end = pv.position.close_date
+        return [s for s in self.ctx.repos.spinoffs.list(self.pid) if s.parent == pv.symbol
+                and pv.position.open_date < s.ex_date and (end is None or s.ex_date <= end)]
+
+    def record_spinoff(self, pv) -> None:
+        from ...ui.dialogs.spinoff_dialog import SpinoffDialog
+
+        dlg = SpinoffDialog(self.ctx, self.portfolio, pv, parent=self.window())
+        if dlg.exec() and dlg.result:
+            s, buy = dlg.result
+            self.ctx.toast(f"{s.parent} spin-off recorded",
+                           f"{fmt.shares(buy.shares)} {s.child} added @ {fmt.price(buy.price)}; {s.parent}'s entry, "
+                           "stops and ladder are now in post-spin-off prices", "success")
+            self.ctx.data_changed(self.pid)
+
+    def undo_spinoff(self, s) -> None:
+        from ...portfolio_types.spinoffs import undo_spinoff
+
+        if not confirm(self.window(), "Undo spin-off",
+                       f"Remove the {s.child} lot and put {s.parent}'s entry, stops and ladder back in its "
+                       "pre-spin-off prices?", ok_text="Undo spin-off"):
+            return
+        try:
+            undo_spinoff(self.ctx.repos, s)
+        except RepoError as e:
+            info(self.window(), "Cannot undo", f"{e}\n\nDelete the {s.child} sells first.")
+            return
+        self.ctx.data_changed(self.pid)
 
     def review_splits(self, symbol: str | None = None) -> None:
         from ...ui.dialogs.splits_dialog import SplitsDialog

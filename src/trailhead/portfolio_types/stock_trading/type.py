@@ -44,6 +44,7 @@ class StockTradingType(PortfolioType):
         from decimal import Decimal
 
         from ...core.equity import pl_curve
+        from ...core.spinoffs import BasisCut, restore_closes
         from .dashboard import build_summary
 
         today = ctx.today()
@@ -52,9 +53,12 @@ class StockTradingType(PortfolioType):
         if snap.trades:
             symbols = sorted({t.symbol for t in snap.trades})
             first = min([t.trade_date for t in snap.trades] + [e.event_date for e in snap.cash_events])
-            closes = ctx.repos.market.closes(symbols, since=first - timedelta(days=7))
+            # dollars, not the scaled prices the ladder uses: real closes and the spin-off cost moves
+            closes = restore_closes(ctx.repos.market.closes(symbols, since=first - timedelta(days=7)),
+                                    ctx.repos.spinoffs.list(portfolio.id))  # type: ignore[arg-type]
             quotes = ctx.repos.market.get_quotes(symbols)
+            cuts = [BasisCut(lot.id, lot.symbol, on, per, n) for lot in snap.lots for on, per, n in lot.basis_cuts]
             curve = pl_curve(snap.trades, snap.cash_events, closes, today, start=period.start,
-                             last_prices={s: q.last for s, q in quotes.items()})
+                             last_prices={s: q.last for s, q in quotes.items()}, basis_cuts=cuts)
         warn = Decimal(str(ctx.setting("alerts.open_risk_warn_pct") or 0.06))
         return build_summary(snap, curve, period, warn)

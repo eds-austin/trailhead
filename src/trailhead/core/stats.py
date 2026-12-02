@@ -169,7 +169,7 @@ def realized_in_period(lots: Iterable[Lot], period: Period | None = None) -> tup
     for lot in lots:
         for s in lot.sells:
             if period is None or period.contains(s.trade_date):
-                total += s.shares * (s.price - lot.entry)
+                total += s.shares * (s.price - lot.entry_at(s.trade_date))
                 n += 1
     return total, n
 

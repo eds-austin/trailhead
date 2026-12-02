@@ -190,6 +190,10 @@ class DetailPane(QFrame):
         today = self.ctx.today()
         end = pv.position.close_date or today
         start = min(pv.position.open_date - timedelta(days=45), end - timedelta(days=183))
+        from ...core.spinoffs import scale_bars, scale_factor
+
+        spinoffs = [x for x in self.ctx.repos.spinoffs.list(pv.position.lots[0].buy.portfolio_id)
+                    if x.parent == pv.symbol] if pv.position.lots else []
         bars = self.ctx.repos.market.bars(pv.symbol, start, end + timedelta(days=10))
         if (not bars or bars[0].date > pv.position.open_date) and self.ctx.market is not None \
                 and pv.symbol not in self._fetching:
@@ -209,10 +213,11 @@ class DetailPane(QFrame):
         if not pv.is_closed:
             levels.stop = pv.stop
             levels.target = pv.next_target
-        markers = [TradeMarker(t.trade_date, t.side.value, t.price, f"{t.side.value} {t.shares}@{t.price}")
-                   for t in pv.position.trades]
+        # after a spin-off, the chart is in the parent's post-spin-off prices: earlier bars and trades too
+        markers = [TradeMarker(t.trade_date, t.side.value, t.price * scale_factor(spinoffs, pv.symbol, t.trade_date),
+                               f"{t.side.value} {t.shares}@{t.price}") for t in pv.position.trades]
         divs = [d.ex_date for d in self.ctx.repos.market.dividends([pv.symbol], start)]
-        self.chart.set_data(pv.symbol, bars, levels, markers,
+        self.chart.set_data(pv.symbol, scale_bars(bars, pv.symbol, spinoffs), levels, markers,
                             pv.market.next_earnings if not pv.is_closed else None, divs)
 
     def _fetched(self, symbol: str, result) -> None:

@@ -296,7 +296,19 @@ Choices made where PLAN.md / DESIGN_SYSTEM.md were silent or ambiguous.
   proposed at the real $1.45, not 1.1684; the Dashboard curve uses unscaled closes and moves cost on the ex-date).
   Shown as a ⑂ SPIN-OFF row under the parent and ▲ SPIN-OFF on the new lot; undo from the row's context menu
   (refused once the new shares have sells). Cash in lieu of fractional shares is not modelled. Exported/imported
-  in JSON. Not offered in Stock Trading portfolios (their R math would need it per lot).
+  in JSON.
+- **Spin-offs in Stock Trading (2026-12-01, user request; his FDX lot held into FDXF).** Same dialog and storage
+  (right-click ▸ Record spin-off…, or Data ▸ Stock splits). The parent lot is worked in its post-spin-off prices:
+  from the ex-date its entry, initial stop, recorded stops and so its ladder are × (1 − cost %) (FDX 372 / 334 →
+  299.76 / 269.14), and its earlier closes and chart bars are rescaled the same way (Yahoo's own ×1/1.241 undone,
+  the user's cost % applied), so milestones already reached stay reached. Stops stored before the ex-date are kept
+  as typed and scaled at load; a back-dated stop is stored in that day's prices. Realized P/L stays in dollars
+  (`Lot.entry_at`): sells before the ex-date keep the full cost. Initial risk moves with the cost: the parent keeps
+  R × (N − cost moved / entry), i.e. full R on shares sold before; the new company's lot (its own lot, same
+  strategy / time frame / exit plan, ▲ SPIN-OFF) gets entry and initial stop = Σ held × price × cost % / shares
+  received, so the two lots' initial risk adds up to the original. A stop already raised on the parent carries to
+  the new lot the same way (stop change on the ex-date). The new lot's ladder starts fresh from the ex-date. The
+  Dashboard P/L curve uses real closes and the cost move, as in Long-term. Undo from the position's context menu.
 - **Cash portfolio type (2026-11-26, user request).** Each row is a cash account or pool of cash: **Savings** (APY
   entered by the user) or **Money market fund** (symbol; 1 share = $1; its yield is Yahoo's `yield`, refreshed
   with prices, unless "Enter the yield myself" is ticked). No checking type (user's choice). Migration 009 adds
