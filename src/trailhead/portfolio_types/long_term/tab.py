@@ -32,7 +32,6 @@ from ..price_basis import pl_points
 from ..stock_trading.positions_view import PositionsView
 from .allocation import AllocationBars
 from .kpis import KPI_CARDS, compute_kpis
-from .service import load_holdings
 from .table_model import COLUMNS, NODE_ROLE, HoldingsTreeModel, action_buttons
 
 ALLOC_W = 300
@@ -277,16 +276,15 @@ class LongTermTab(QWidget):
         expanded = self.view.expanded_keys() if self.model.rowCount() else set()
         current = self._current_key()
         today = self.ctx.today()
-        self.snapshot = load_holdings(self.ctx.repos, self.portfolio, today)
+        from ...core.attention import by_key
+        from ..loaded import load_portfolio
+
+        loaded = load_portfolio(self.ctx.repos, self.portfolio, today)
+        self.snapshot = loaded.snapshot
         self._points = pl_points(self.ctx.repos, self.snapshot, today)  # daily P/L: the period's return
         self.model.flag_missing_prices = self.ctx.setting("market.provider") != "manual"
-        from ...core.attention import by_key
-        from ..attention import pending_by_position, settings_of
-        from .attention import attention
-
-        divs, splits = pending_by_position(self.ctx.repos, self.portfolio, self.snapshot, today)
-        self.model.pending_divs, self.model.pending_splits = divs, splits
-        self.model.attention = by_key(attention(self.snapshot, settings_of(self.ctx), divs, splits))
+        self.model.pending_divs, self.model.pending_splits = loaded.pending_divs, loaded.pending_splits
+        self.model.attention = by_key(loaded.attention)
         self.model.set_snapshot(self.snapshot)
         self.view.restore_expanded(expanded)
         if current:

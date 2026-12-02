@@ -24,9 +24,10 @@ from ...ui.widgets.empty_state import EmptyState
 from ...ui.widgets.kpi_card import KpiStrip
 from ...ui.widgets.search_field import SearchField
 from ...ui.widgets.segmented import Segmented
+from ..loaded import load_portfolio
 from ..stock_trading.positions_view import PositionsView
 from .kpis import KPI_CARDS, compute_kpis
-from .service import linked_names, load_cash
+from .service import linked_names
 from .table_model import COLUMNS, NODE_ROLE, CashAccountsModel, action_buttons
 
 
@@ -183,15 +184,15 @@ class CashTab(QWidget):
         self.portfolio = p
         expanded = self.view.expanded_keys() if self.model.rowCount() else set()
         current = self._current_key()
-        self.snapshot = load_cash(self.ctx.repos, self.portfolio, self.ctx.today())
+        loaded = load_portfolio(self.ctx.repos, self.portfolio, self.ctx.today())
+        self.snapshot = loaded.snapshot
         ids = [a.id for a in self.snapshot.accounts]
         self.model.linked = linked_names(self.ctx.repos, ids)
         self.model.transfer_names = self._transfer_names()
         self.model.period = self._period()
         from ...core.attention import by_key
-        from .attention import attention
 
-        self.model.attention = by_key(attention(self.snapshot))
+        self.model.attention = by_key(loaded.attention)
         self.model.set_snapshot(self.snapshot)
         self.view.restore_expanded(expanded)
         if current:

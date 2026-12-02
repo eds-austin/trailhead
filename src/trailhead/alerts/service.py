@@ -9,9 +9,8 @@ from PySide6.QtCore import QObject, Signal
 from ..core.attention import AttentionSettings
 from ..core.models import AlertRecord
 from ..data.repo import Repos
-from ..portfolio_types.long_term.service import load_holdings
-from ..portfolio_types.stock_trading.service import load_snapshot
-from .engine import Alert, evaluate, evaluate_holdings
+from ..portfolio_types.loaded import load_portfolio
+from .engine import Alert, from_items
 
 
 def alert_settings(repos: Repos) -> AttentionSettings:
@@ -25,13 +24,8 @@ def collect_new_alerts(repos: Repos, today: date) -> list[Alert]:
     cfg = alert_settings(repos)
     now = datetime.now().replace(microsecond=0)
     for p in repos.portfolios.list():
-        if p.type == "stock_trading":
-            alerts = evaluate(load_snapshot(repos, p, today), cfg)
-        elif p.type == "long_term":
-            alerts = evaluate_holdings(load_holdings(repos, p, today), cfg)
-        else:
-            continue
-        for a in alerts:
+        assert p.id is not None
+        for a in from_items(p.id, load_portfolio(repos, p, today, cfg).attention):
             rec = AlertRecord(None, a.portfolio_id, a.symbol, a.lot_id, a.kind.value, a.level, a.message, now)
             if repos.alerts.insert_if_new(rec) is not None:
                 fresh.append(a)

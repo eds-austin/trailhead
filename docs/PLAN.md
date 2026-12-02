@@ -131,13 +131,18 @@ class PortfolioType(ABC):
     @abstractmethod
     def create_tab(self, ctx: AppContext, portfolio: Portfolio) -> QWidget: ...
     @abstractmethod
-    def summary_metrics(self, ctx: AppContext, portfolio: Portfolio) -> PortfolioSummary: ...
+    def load(self, repos: Repos, portfolio: Portfolio, today: date,
+             settings: AttentionSettings) -> LoadedPortfolio: ...
+    @abstractmethod
+    def dashboard_summary(self, ctx: AppContext, portfolio: Portfolio, period: Period) -> DashboardSummary: ...
     def new_entry_action(self) -> QAction | None: ...   # e.g. "New Trade"
     def settings_fields(self) -> list[FieldSpec]: ...   # extra per-portfolio settings
 ```
 
-- `PortfolioSummary` holds `value`, `cash`, `day_change`, `unrealized_pl`, `realized_pl`, `open_risk` and `extras: dict`.
-- The **Unified Dashboard** iterates over every non-archived portfolio and calls `dashboard_summary()` (default: built from `summary_metrics()`) to show cross-portfolio totals, a combined P/L curve and allocation by portfolio or sector.
+- `LoadedPortfolio` (portfolio_types/loaded.py) holds the type's snapshot, pending dividends and splits matched to
+  positions, and the attention items. Callers use `load_portfolio(repos, portfolio, today)`, which picks the type;
+  the portfolio's page and the alerts start from it.
+- The **Unified Dashboard** iterates over every non-archived portfolio and calls `dashboard_summary()` (built from `load()` plus the period's P/L curve) to show cross-portfolio totals, a combined P/L curve and allocation by portfolio or sector.
 - Built types: `stock_trading`, `long_term`, `cash` (DECISIONS.md). Future types (`etf_hold`, `bonds`, `options`, `metals`) add their own tables in a new migration plus a `PortfolioType` subclass. The shared tables are `portfolios`, `cash_events`, `instruments`, `quotes`, `price_history` and `dividends`.
 
 ---

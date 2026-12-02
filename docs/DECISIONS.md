@@ -106,7 +106,8 @@ Choices made where PLAN.md / DESIGN_SYSTEM.md were silent or ambiguous.
   ladder stop, and Confirm / Record sell buttons.
 - **Sector donut** is painted with QPainter (PyQtGraph has no pie item); it uses only the categorical palette.
 - **Dashboard** has a portfolio selector (stock-trading portfolios) and its own period filter; with more than one
-  portfolio a cross-portfolio total is shown via each type's `summary_metrics()`.
+  portfolio a cross-portfolio total is shown via each type's `summary_metrics()` (since replaced by
+  `dashboard_summary()` built from `load()`).
 - **pyqtgraph 0.14** crashes on `BarGraphItem` with empty `pens`/`brushes` lists; empty data is set without them.
 
 ## Phase 7 — Dividends, backup & import

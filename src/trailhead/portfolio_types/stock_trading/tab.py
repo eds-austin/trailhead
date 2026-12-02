@@ -52,7 +52,6 @@ from .service import (
     add_ladder_stops,
     apply_stop_history,
     ladder_steps,
-    load_snapshot,
     stop_history_plans,
 )
 from .table_model import COL_INDEX, COLUMNS, COLUMNS_REV, NODE_ROLE, RESIZED_IN_REV, PositionsTreeModel
@@ -463,17 +462,15 @@ class PortfolioTab(QWidget):
             self.portfolio = p
         expanded = self.view.expanded_keys() if self.model.rowCount() else set()
         current_key = self._current_position_key()
-        self.snapshot = load_snapshot(self.ctx.repos, self.portfolio, self.ctx.today())
         from ...core.attention import by_key
-        from ..attention import pending_by_position, settings_of
-        from .attention import attention
+        from ..loaded import load_portfolio
 
-        divs, splits = pending_by_position(self.ctx.repos, self.portfolio, self.snapshot, self.ctx.today())
-        items = attention(self.snapshot, settings_of(self.ctx), divs, splits)
-        self.model.pending_divs = divs
-        self.model.attention = by_key(items)
+        loaded = load_portfolio(self.ctx.repos, self.portfolio, self.ctx.today())
+        self.snapshot = loaded.snapshot
+        self.model.pending_divs = loaded.pending_divs
+        self.model.attention = by_key(loaded.attention)
         if self.detail is not None:
-            self.detail.attention = items
+            self.detail.attention = loaded.attention
         self.model.flag_missing_prices = self.ctx.setting("market.provider") != "manual"
         self.model.earnings_days = int(self.ctx.setting("alerts.earnings_days") or 7)
         self.model.set_snapshot(self.snapshot)

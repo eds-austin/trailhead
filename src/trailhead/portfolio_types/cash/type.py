@@ -4,13 +4,18 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from ..base import DashboardSummary, PortfolioSummary, PortfolioType
+from ..base import DashboardSummary, PortfolioType
 from .service import load_cash
 
 if TYPE_CHECKING:
+    from datetime import date
+
     from ...context import AppContext
+    from ...core.attention import AttentionSettings
     from ...core.models import Portfolio
     from ...core.stats import Period
+    from ...data.repo import Repos
+    from ..loaded import LoadedPortfolio
 
 
 class CashType(PortfolioType):
@@ -31,14 +36,16 @@ class CashType(PortfolioType):
 
         return CashTab(ctx, portfolio)
 
-    def summary_metrics(self, ctx: AppContext, portfolio: Portfolio) -> PortfolioSummary:
-        snap = load_cash(ctx.repos, portfolio, ctx.today())
-        return PortfolioSummary(value=snap.balance, cash=snap.balance, day_change=None, unrealized_pl=None,
-                                realized_pl=None, open_risk=None,
-                                extras={"snapshot": snap, "apy": snap.weighted_apy,
-                                        "est_interest": snap.est_annual_interest})
+    def load(self, repos: Repos, portfolio: Portfolio, today: date, settings: AttentionSettings) -> LoadedPortfolio:
+        from ..loaded import LoadedPortfolio
+        from .attention import attention
+
+        snap = load_cash(repos, portfolio, today)
+        return LoadedPortfolio(portfolio, snap, attention(snap), today)
 
     def dashboard_summary(self, ctx: AppContext, portfolio: Portfolio, period: Period) -> DashboardSummary:
+        from ..attention import settings_of
         from .dashboard import build_summary
 
-        return build_summary(portfolio, load_cash(ctx.repos, portfolio, ctx.today()), period)
+        loaded = self.load(ctx.repos, portfolio, ctx.today(), settings_of(ctx))
+        return build_summary(portfolio, loaded.snapshot, period, loaded.attention)

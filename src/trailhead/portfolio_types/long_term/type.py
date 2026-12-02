@@ -4,14 +4,18 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from ...core.money import ZERO
-from ..base import DashboardSummary, PortfolioSummary, PortfolioType
+from ..base import DashboardSummary, PortfolioType
 from .service import load_holdings
 
 if TYPE_CHECKING:
+    from datetime import date
+
     from ...context import AppContext
+    from ...core.attention import AttentionSettings
     from ...core.models import Portfolio
     from ...core.stats import Period
+    from ...data.repo import Repos
+    from ..loaded import LoadedPortfolio
 
 
 class LongTermType(PortfolioType):
@@ -29,23 +33,18 @@ class LongTermType(PortfolioType):
 
         return LongTermTab(ctx, portfolio)
 
-    def summary_metrics(self, ctx: AppContext, portfolio: Portfolio) -> PortfolioSummary:
-        snap = load_holdings(ctx.repos, portfolio, ctx.today())
-        return PortfolioSummary(
-            value=snap.value, cash=ZERO, day_change=snap.day_change, unrealized_pl=snap.unrealized_pl,
-            realized_pl=snap.realized_pl, open_risk=None,
-            extras={"snapshot": snap, "dividends": snap.dividends, "total_return": snap.total_return,
-                    "est_income": snap.est_income, "open_positions": len(snap.open_holdings)},
-        )
+    def load(self, repos: Repos, portfolio: Portfolio, today: date, settings: AttentionSettings) -> LoadedPortfolio:
+        from ..loaded import load_positions
+        from .attention import attention
+
+        return load_positions(repos, portfolio, today, settings, load_holdings(repos, portfolio, today), attention)
 
     def dashboard_summary(self, ctx: AppContext, portfolio: Portfolio, period: Period) -> DashboardSummary:
-        from ..attention import pending_by_position, settings_of
+        from ..attention import settings_of
         from ..price_basis import pl_points
-        from .attention import attention
         from .dashboard import build_summary
 
         today = ctx.today()
-        snap = load_holdings(ctx.repos, portfolio, today)
-        curve = pl_points(ctx.repos, snap, today, period.start)
-        divs, splits = pending_by_position(ctx.repos, portfolio, snap, today)
-        return build_summary(snap, curve, period, attention(snap, settings_of(ctx), divs, splits))
+        loaded = self.load(ctx.repos, portfolio, today, settings_of(ctx))
+        curve = pl_points(ctx.repos, loaded.snapshot, today, period.start)
+        return build_summary(loaded.snapshot, curve, period, loaded.attention)

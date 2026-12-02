@@ -1,4 +1,4 @@
-"""PortfolioType ABC: each portfolio kind plugs in a tab, summary metrics and an entry action."""
+"""PortfolioType ABC: each portfolio kind plugs in a loader, a tab and a Dashboard row."""
 
 from __future__ import annotations
 
@@ -8,7 +8,7 @@ from datetime import date
 from decimal import Decimal
 from typing import TYPE_CHECKING, Any
 
-from ..core.attention import AttentionItem
+from ..core.attention import AttentionItem, AttentionSettings
 from ..core.models import Portfolio
 
 if TYPE_CHECKING:
@@ -16,17 +16,8 @@ if TYPE_CHECKING:
 
     from ..context import AppContext
     from ..core.stats import Period
-
-
-@dataclass(frozen=True)
-class PortfolioSummary:
-    value: Decimal
-    cash: Decimal
-    day_change: Decimal | None
-    unrealized_pl: Decimal | None
-    realized_pl: Decimal | None
-    open_risk: Decimal | None
-    extras: dict[str, Any] = field(default_factory=dict)
+    from ..data.repo import Repos
+    from .loaded import LoadedPortfolio
 
 
 @dataclass(frozen=True)
@@ -84,14 +75,13 @@ class PortfolioType(ABC):
     def create_tab(self, ctx: AppContext, portfolio: Portfolio) -> QWidget: ...
 
     @abstractmethod
-    def summary_metrics(self, ctx: AppContext, portfolio: Portfolio) -> PortfolioSummary: ...
+    def load(self, repos: Repos, portfolio: Portfolio, today: date,
+             settings: AttentionSettings) -> LoadedPortfolio:
+        """The portfolio's snapshot and attention items (callers use loaded.load_portfolio)."""
 
+    @abstractmethod
     def dashboard_summary(self, ctx: AppContext, portfolio: Portfolio, period: Period) -> DashboardSummary:
-        """Dashboard row for this portfolio. The default uses summary_metrics(); types override it to add the
-        period P/L, the P/L curve, holdings and attention items."""
-        s = self.summary_metrics(ctx, portfolio)
-        return DashboardSummary(portfolio, self.label, s.value, s.day_change, None, s.unrealized_pl,
-                                open_risk=s.open_risk)
+        """Dashboard row for this portfolio over `period`."""
 
     def settings_fields(self) -> list[FieldSpec]:
         return []

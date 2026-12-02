@@ -77,18 +77,22 @@ def load_snapshot(repos: Repos, portfolio: Portfolio, today: date) -> PortfolioS
     return evaluate(portfolio, basis, cash, mv, today)
 
 
-def pending_dividends_for(repos: Repos, portfolio: Portfolio, today: date):
+def pending_dividends_for(repos: Repos, portfolio: Portfolio, today: date, basis: PriceBasis | None = None,
+                          cash_events=None):
+    """Dividends to confirm. `basis` / `cash_events`: the portfolio's, when already loaded (a snapshot's)."""
     from ...core.dividends import pending_dividends
     from ..price_basis import load_price_basis
 
     assert portfolio.id is not None
-    basis = load_price_basis(repos, portfolio.id)
+    if basis is None:
+        basis = load_price_basis(repos, portfolio.id)
+    if cash_events is None:
+        cash_events = repos.cash.list(portfolio.id)
     trades = basis.trades()  # provider dividends are per post-split share
     symbols = sorted({t.symbol for t in trades})
     first = min((t.trade_date for t in trades), default=today)
     divs = basis.dividends(repos.market.dividends(symbols, first))
-    return pending_dividends(trades, repos.cash.list(portfolio.id), divs,
-                             repos.dividend_reviews.dismissed(portfolio.id), today)
+    return pending_dividends(trades, cash_events, divs, repos.dividend_reviews.dismissed(portfolio.id), today)
 
 
 def dividends_by_position(snapshot: PortfolioSnapshot, proposals) -> dict[str, list]:

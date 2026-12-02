@@ -3,6 +3,14 @@
 Trailhead tracks stock trades in R multiples, long-term holdings and cash. This glossary names the concepts the code
 and the docs share.
 
+## Portfolios
+
+**Loaded portfolio**:
+A portfolio as of one day, read in a single call: its snapshot (positions, holdings or accounts and their figures),
+the dividends and splits waiting on the user matched to the positions that held them, and its **Attention items**.
+The portfolio's page, the Dashboard and alerts all start from it.
+_Avoid_: Portfolio state, portfolio data
+
 ## Prices and corporate actions
 
 **Price basis**:

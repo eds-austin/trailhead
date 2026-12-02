@@ -99,7 +99,7 @@ def pending_by_position(repos, portfolio, snap, today: date) -> tuple[dict, dict
     from .splits import pending_splits_for
     from .stock_trading.service import dividends_by_position, pending_dividends_for
 
-    divs = dividends_by_position(snap, pending_dividends_for(repos, portfolio, today))
+    divs = dividends_by_position(snap, pending_dividends_for(repos, portfolio, today, snap.basis, snap.cash_events))
     splits = dividends_by_position(snap, pending_splits_for(repos, portfolio, today))  # same matching
     return divs, splits
 

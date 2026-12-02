@@ -2,16 +2,17 @@
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from datetime import date
 from decimal import Decimal
 
+from ...core.attention import AttentionItem
 from ...core.cash import CashSnapshot
 from ...core.models import CashTxnKind, Portfolio
 from ...core.money import ZERO
 from ...core.stats import Period
 from ...ui import format as fmt
 from ..base import DashboardSummary
-from .attention import attention
 
 
 def interest_curve(snap: CashSnapshot, period: Period) -> list[tuple[date, Decimal]]:
@@ -33,7 +34,8 @@ def interest_curve(snap: CashSnapshot, period: Period) -> list[tuple[date, Decim
     return out
 
 
-def build_summary(portfolio: Portfolio, snap: CashSnapshot, period: Period) -> DashboardSummary:
+def build_summary(portfolio: Portfolio, snap: CashSnapshot, period: Period,
+                  attention: Sequence[AttentionItem] = ()) -> DashboardSummary:
     n = len(snap.open_accounts)
     sub = f"{n} account{'s' if n != 1 else ''}" if n else "No accounts"
     apy = snap.weighted_apy
@@ -51,5 +53,5 @@ def build_summary(portfolio: Portfolio, snap: CashSnapshot, period: Period) -> D
         open_risk=None,
         pl_curve=interest_curve(snap, period),
         holdings=[],
-        attention=attention(snap),
+        attention=list(attention),
     )
