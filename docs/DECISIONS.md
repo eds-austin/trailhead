@@ -477,3 +477,13 @@ Choices made where PLAN.md / DESIGN_SYSTEM.md were silent or ambiguous.
   prices like the trades (`core.spinoffs.restore_bars`). Right: a holding card (shares held since, stop / target
   pills, avg cost, cost basis, value, unrealized, realized, dividends, total return, income, yield and yield on
   cost, next dividend, the latest 8 open lots). No R ladder: Long-term has none.
+
+- **Dashboard cumulative P/L chart redone (2026-12-01, user request: "more useful, bigger").** Moved out of the
+  summary band into its own full-width panel (280px); the band now shows total value, P/L and income in one row.
+  The total is drawn in `text` (not `accent`) so the portfolio lines can use blue, orange and pink from the
+  categorical palette: with the near-white total, that set passes the data-viz palette checks on `surface` for all
+  pairs (worst colour-blind ΔE 13.9, normal 16.0); violet or aqua next to the accent blue did not. Colour follows
+  the portfolio (its order), never its rank; from a 4th portfolio on, the rest fold into "Other". Header shows the
+  period's high and low of the total; legend chips show each line's P/L and hide / show it (remembered in
+  `ui.dashboard.hidden_lines`, never all of them); hover reads out every visible line on that day. Gains / losses are
+  shown only by the total's green / red fill and the signed values, never by a series colour.

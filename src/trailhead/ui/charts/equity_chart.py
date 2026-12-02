@@ -40,29 +40,3 @@ class PLChart(pg.PlotWidget):
 
 
 EquityChart = PLChart  # backwards-compatible name
-
-
-class CompactPLChart(PLChart):
-    """Short cumulative P/L chart for the Dashboard summary band: the combined curve (accent, filled) plus one
-    dashed muted line per portfolio when there is more than one. Not pannable."""
-
-    def __init__(self, parent=None):
-        super().__init__(parent)
-        self.setMouseEnabled(x=False, y=False)
-        self.getPlotItem().getAxis("left").setWidth(48)
-        self.others: list[pg.PlotDataItem] = []
-
-    def set_series(self, main: list[tuple], others: list[list[tuple]] = ()) -> None:
-        p = theme.palette()
-        for item in self.others:
-            self.removeItem(item)
-        self.others = []
-        for series in others:
-            item = pg.PlotDataItem([to_ts(d) for d, _ in series], [float(v) for _, v in series],
-                                   pen=pen(p.text_muted, 1.5, Qt.PenStyle.DashLine))
-            self.addItem(item)
-            self.others.append(item)
-        self.removeItem(self.curve)  # keep the combined line on top
-        self.addItem(self.curve)
-        self.curve.setData([to_ts(d) for d, _ in main], [float(v) for _, v in main])
-        self.getPlotItem().enableAutoRange()

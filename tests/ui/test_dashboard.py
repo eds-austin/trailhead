@@ -31,7 +31,30 @@ def test_dashboard_table_totals_and_open(ctx, window):
     assert t.item(2, C_VALUE).text() == "$2,200.00"
     assert dash.total_caption.text().startswith("Total value · 2 portfolios")
     assert dash.total_pl.text() == "+$153.00"  # lot W realized in YTD
-    assert len(dash.chart.others) == 2 and dash.legend.isVisibleTo(dash)
+    # the chart: the total plus one line per portfolio, in portfolio order and fixed colours
+    keys = [x.key for x in dash.chart.series]
+    assert keys == ["total", f"portfolio:{p.id}", f"portfolio:{q.id}"] and dash.legend.isVisibleTo(dash)
+    from trailhead.ui.theme import tokens
+
+    assert [x.color for x in dash.chart.series[1:]] == list(tokens.PORTFOLIO_SERIES[:2])
+    assert dash.chart_stats.text().startswith("High +$153.00")
+    # hover read-out on the day lot W was sold: total and Swing at +153
+    day = date(2026, 2, 9)
+    rows = {x.key: v for x, v in dash.chart.values_on(day)}
+    assert rows["total"] == D(153) and rows[f"portfolio:{p.id}"] == D(153)
+    assert dash.chart.day_at(dash.chart._xs[0] - 1) == dash.chart._days[0]
+    # clicking a legend chip hides that line, is remembered, and never hides the last one
+    dash.legend_chips[f"portfolio:{q.id}"].toggled.emit(f"portfolio:{q.id}", False)
+    assert not dash.chart.items[f"portfolio:{q.id}"].isVisible()
+    assert ctx.repos.settings.get("ui.dashboard.hidden_lines") == [f"portfolio:{q.id}"]
+    assert f"portfolio:{q.id}" not in {x.key for x, _ in dash.chart.values_on(day)}
+    dash.reload()
+    assert not dash.chart.items[f"portfolio:{q.id}"].isVisible()  # still hidden after a reload
+    dash._toggle_line("total", False)
+    dash._toggle_line(f"portfolio:{p.id}", False)  # would hide everything: refused
+    assert dash.chart.items[f"portfolio:{p.id}"].isVisible()
+    dash._toggle_line("total", True)
+    dash._toggle_line(f"portfolio:{q.id}", True)
     dash.alloc_mode.set_value("sector")
     assert "Swing, Second" in dash.alloc_sub.text()
 
@@ -69,3 +92,17 @@ def test_position_detail_still_opens(ctx, window):
     tab._on_position_activated(idx)
     assert tab.detail.title.text() == "NVDA"
     assert tab.splitter.sizes()[1] > 0
+
+
+def test_more_than_three_portfolios_fold_into_other(ctx, window):
+    for i in range(5):
+        p = ctx.repos.portfolios.create(Portfolio(None, f"P{i}", D(1000)))
+        b = ctx.repos.trades.add(Trade(None, p.id, "W", Side.BUY, date(2026, 2, 2), D(1), D(10), initial_stop=D(9)))
+        ctx.repos.trades.add(Trade(None, p.id, "W", Side.SELL, date(2026, 2, 9), D(1), D(11), lot_id=b.id))
+    ctx.events.portfolios_changed.emit()
+    window.show_page("dashboard")
+    dash = window.dashboard
+    dash.reload()
+    names = [x.name for x in dash.chart.series]
+    assert names == ["All portfolios", "P0", "P1", "Other (3)"]
+    assert dash.chart.series[-1].points[-1][1] == D(3)  # three portfolios' +1 each

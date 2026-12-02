@@ -1,5 +1,6 @@
-"""Dashboard: combined summary band with a compact cumulative P/L chart, a portfolios table with a Total row, and a
-right rail with Today (biggest moves, needs attention) and Allocation (by portfolio or sector)."""
+"""Dashboard: a summary band (total value, P/L, income), the cumulative P/L chart (all portfolios plus one line each,
+hover read-out, clickable legend), a portfolios table with a Total row, and three panels: Today's biggest moves, Needs
+attention and Allocation."""
 
 from __future__ import annotations
 
@@ -34,7 +35,7 @@ from ..portfolio_types import totals as agg
 from ..portfolio_types.base import DashboardSummary
 from . import format as fmt
 from . import theme
-from .charts.equity_chart import CompactPLChart
+from .charts.pl_overview_chart import TOTAL_KEY, PLOverviewChart, Series, extremes, series_colors
 from .theme import tokens
 from .widgets.common import frame, label, set_prop
 from .widgets.empty_state import EmptyState
@@ -128,24 +129,60 @@ class _Bar(QWidget):
 
 
 class _LegendSwatch(QWidget):
-    """12px line sample: solid accent (combined) or dashed muted (per portfolio)."""
+    """Line sample in the series colour; hollow (outline only) while the line is hidden."""
 
-    def __init__(self, dashed: bool, parent=None):
+    def __init__(self, color: str, width: float = 2.0, parent=None):
         super().__init__(parent)
-        self.dashed = dashed
-        self.setFixedSize(14, 10)
+        self.color, self.width_px, self.off = color, width, False
+        self.setFixedSize(16, 10)
 
     def paintEvent(self, _e) -> None:  # noqa: N802
-        p = theme.palette()
         qp = QPainter(self)
-        pen = QPen(QColor(p.text_muted if self.dashed else p.accent), 2)
-        if self.dashed:
-            pen.setStyle(Qt.PenStyle.DashLine)
-            pen.setWidthF(1.5)
+        qp.setRenderHint(QPainter.RenderHint.Antialiasing)
+        c = QColor(self.color)
+        if self.off:
+            c.setAlphaF(0.35)
+        pen = QPen(c, self.width_px)
+        pen.setCapStyle(Qt.PenCapStyle.RoundCap)
         qp.setPen(pen)
         y = self.height() / 2
-        qp.drawLine(QPointF(0, y), QPointF(self.width(), y))
+        qp.drawLine(QPointF(1, y), QPointF(self.width() - 1, y))
         qp.end()
+
+
+class LegendChip(QFrame):
+    """Legend entry: swatch, series name, its P/L at the end of the period. Click to hide or show the line."""
+
+    toggled = Signal(str, bool)  # key, visible
+
+    def __init__(self, key: str, name: str, color: str, value: Decimal | None, total: bool = False, parent=None):
+        super().__init__(parent)
+        self.key, self.visible_ = key, True
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.setToolTip("Click to hide or show this line")
+        h = QHBoxLayout(self)
+        h.setContentsMargins(tokens.SPACE[2], tokens.SPACE[1], tokens.SPACE[2], tokens.SPACE[1])
+        h.setSpacing(tokens.SPACE[2])
+        self.swatch = _LegendSwatch(color, 2.5 if total else 2.0)
+        h.addWidget(self.swatch)
+        self.name = label(name, font_token="body_strong" if total else None)
+        h.addWidget(self.name)
+        self.tone = _tone(value)
+        self.value = _num(fmt.signed_money(value) if value is not None else fmt.DASH, self.tone)
+        h.addWidget(self.value)
+
+    def set_visible_line(self, on: bool) -> None:
+        self.visible_ = on
+        self.swatch.off = not on
+        self.swatch.update()
+        for w in (self.name, self.value):
+            set_prop(w, "role", None if on else "faint")
+        set_prop(self.value, "tone", self.tone if on else None)
+
+    def mousePressEvent(self, e) -> None:  # noqa: N802
+        if e.button() == Qt.MouseButton.LeftButton:
+            self.toggled.emit(self.key, not self.visible_)
+        super().mousePressEvent(e)
 
 
 class _RowDelegate(QStyledItemDelegate):
@@ -388,6 +425,7 @@ class DashboardPage(QWidget):
         v.addLayout(top)
 
         v.addWidget(self._build_summary())
+        v.addWidget(self._build_chart())
 
         table_panel, tv = _panel()
         tv.setContentsMargins(0, tokens.SPACE[3], 0, 0)
@@ -417,17 +455,17 @@ class DashboardPage(QWidget):
 
     # ------------------------------------------------------------------ build
     def _build_summary(self) -> QWidget:
+        """Total value (with today's change), P/L and income for the period, in one row."""
         f, v = _panel()
         v.setContentsMargins(tokens.SPACE[5], tokens.SPACE[4], tokens.SPACE[5], tokens.SPACE[4])
         h = QHBoxLayout()
-        h.setSpacing(tokens.SPACE[7])
+        h.setSpacing(tokens.SPACE[8])
         v.addLayout(h)
 
-        g = QGridLayout()
-        g.setHorizontalSpacing(tokens.SPACE[7])
-        g.setVerticalSpacing(tokens.SPACE[1])
+        total = QVBoxLayout()
+        total.setSpacing(tokens.SPACE[1])
         self.total_caption = _caption()
-        g.addWidget(self.total_caption, 0, 0, 1, 2)
+        total.addWidget(self.total_caption)
         line = QHBoxLayout()
         line.setSpacing(tokens.SPACE[3])
         self.total_value = _num()
@@ -438,46 +476,55 @@ class DashboardPage(QWidget):
         self.total_today = _num()
         line.addWidget(self.total_today, 0, Qt.AlignmentFlag.AlignBaseline)
         line.addStretch(1)
-        g.addLayout(line, 1, 0, 1, 2)
-        g.setRowMinimumHeight(2, tokens.SPACE[3])
-        self.pl_caption = _caption()
-        self.income_caption = _caption()
-        g.addWidget(self.pl_caption, 3, 0)
-        g.addWidget(self.income_caption, 3, 1)
-        self.total_pl = _num(token="kpi_value")
-        self.total_income = _num(token="kpi_value")
-        g.addWidget(self.total_pl, 4, 0)
-        g.addWidget(self.total_income, 4, 1)
-        self.income_sub = label("", role="caption")
-        g.addWidget(self.income_sub, 5, 1)
-        left = QWidget()
-        left.setLayout(g)
-        g.setContentsMargins(0, 0, 0, 0)
-        h.addWidget(left, 0, Qt.AlignmentFlag.AlignVCenter)
+        total.addLayout(line)
+        h.addLayout(total)
+        h.addStretch(1)
 
-        right = QVBoxLayout()
-        right.setSpacing(tokens.SPACE[1])
-        lh = QHBoxLayout()
-        self.chart_caption = _caption()
-        lh.addWidget(self.chart_caption)
-        lh.addStretch(1)
+        def block(caption: QLabel, value: QLabel, sub: QLabel | None = None) -> QVBoxLayout:
+            b = QVBoxLayout()
+            b.setSpacing(tokens.SPACE[1])
+            b.addWidget(caption)
+            b.addWidget(value)
+            if sub is not None:
+                b.addWidget(sub)
+            b.addStretch(1)
+            return b
+
+        self.pl_caption = _caption()
+        self.total_pl = _num(token="kpi_value")
+        self.pl_sub = label("", role="caption")
+        h.addLayout(block(self.pl_caption, self.total_pl, self.pl_sub))
+        self.income_caption = _caption()
+        self.total_income = _num(token="kpi_value")
+        self.income_sub = label("", role="caption")
+        h.addLayout(block(self.income_caption, self.total_income, self.income_sub))
+        return f
+
+    def _build_chart(self) -> QWidget:
+        """Cumulative P/L for the period: all portfolios and one line each, with a hover read-out."""
+        f, v = _panel(tokens.SPACE[2])
+        v.setContentsMargins(tokens.SPACE[4], tokens.SPACE[3], tokens.SPACE[4], tokens.SPACE[3])
+        head = QHBoxLayout()
+        head.setSpacing(tokens.SPACE[3])
+        self.chart_caption = label("", font_token="body_strong")
+        head.addWidget(self.chart_caption)
+        self.chart_stats = label("", role="caption")
+        head.addWidget(self.chart_stats)
+        head.addStretch(1)
+        v.addLayout(head)
         self.legend = QWidget()
-        lg = QHBoxLayout(self.legend)
-        lg.setContentsMargins(0, 0, 0, 0)
-        lg.setSpacing(tokens.SPACE[3])
-        lg.addWidget(_LegendSwatch(dashed=False))
-        lg.addWidget(label("All portfolios", role="caption"))
-        lg.addSpacing(tokens.SPACE[2])
-        lg.addWidget(_LegendSwatch(dashed=True))
-        lg.addWidget(label("Each portfolio", role="caption"))
-        lh.addWidget(self.legend)
-        right.addLayout(lh)
-        self.chart = CompactPLChart()
-        self.chart.setFixedHeight(128)
-        right.addWidget(self.chart)
-        self.chart_empty = label("No trades in this period", role="caption")
-        right.addWidget(self.chart_empty)
-        h.addLayout(right, 1)
+        self.legend_row = QHBoxLayout(self.legend)
+        self.legend_row.setContentsMargins(-tokens.SPACE[2], 0, 0, 0)  # chips' own padding lines up with the title
+        self.legend_row.setSpacing(tokens.SPACE[2])
+        v.addWidget(self.legend)
+        self.chart = PLOverviewChart()
+        self.chart.setFixedHeight(tokens.DASH_CHART_H)
+        v.addWidget(self.chart)
+        self.chart_empty = label("No trades in this period", role="muted")
+        self.chart_empty.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.chart_empty.setFixedHeight(tokens.DASH_CHART_H // 2)
+        v.addWidget(self.chart_empty)
+        self.legend_chips: dict[str, LegendChip] = {}
         return f
 
     def _build_moves(self) -> QWidget:
@@ -573,13 +620,66 @@ class DashboardPage(QWidget):
         self.total_pl.setToolTip("Realized + unrealized P/L + income earned in the period")
         _set_num(self.total_income, fmt.money(t.income))
         self.income_sub.setText("Dividends and interest received")
+        self.pl_sub.setText("Realized + unrealized + income")
+        self._fill_chart(long_label)
+
+    def chart_series(self) -> list[Series]:
+        """The total and one series per portfolio, in portfolio order (colour follows the portfolio); from the
+        fourth portfolio on, the rest are summed into "Other"."""
+        rows = [r for r in self.rows if r.pl_curve]
+        if not rows:
+            return []
+        slots = len(tokens.PORTFOLIO_SERIES)
+        shown, rest = (rows, []) if len(rows) <= slots else (rows[:slots - 1], rows[slots - 1:])
+        colors = series_colors(len(shown))
+        total = agg.combine_curves([r.pl_curve for r in rows])
+        out = [Series(TOTAL_KEY, "All portfolios", theme.palette().text, total)]
+        if len(rows) > 1:
+            out += [Series(f"portfolio:{r.portfolio.id}", r.portfolio.name, c, r.pl_curve)
+                    for r, c in zip(shown, colors, strict=True)]
+            if rest:
+                out.append(Series("other", f"Other ({len(rest)})", theme.palette().text_muted,
+                                  agg.combine_curves([r.pl_curve for r in rest])))
+        return out
+
+    def _fill_chart(self, long_label: str) -> None:
         self.chart_caption.setText(f"Cumulative P/L · {long_label}")
-        curves = [r.pl_curve for r in self.rows if r.pl_curve]
-        combined = agg.combine_curves(curves)
-        self.chart.set_series(combined, curves if len(curves) > 1 else [])
-        self.legend.setVisible(len(curves) > 1)
-        self.chart.setVisible(bool(combined))
-        self.chart_empty.setVisible(not combined)
+        series = self.chart_series()
+        hidden = set(self.ctx.setting("ui.dashboard.hidden_lines") or []) & {s.key for s in series}
+        self.chart.set_series(series)
+        self.chart.set_hidden(hidden)
+        _clear(self.legend_row)
+        self.legend_chips = {}
+        for s in series:
+            chip = LegendChip(s.key, s.name, s.color, s.points[-1][1] if s.points else None, s.key == TOTAL_KEY)
+            chip.set_visible_line(s.key not in hidden)
+            chip.toggled.connect(self._toggle_line)
+            self.legend_row.addWidget(chip)
+            self.legend_chips[s.key] = chip
+        self.legend_row.addStretch(1)
+        self.legend.setVisible(len(series) > 1)
+        total = series[0].points if series else []
+        ext = extremes(total)
+        if ext:
+            (hd, hv), (ld, lv) = ext
+            self.chart_stats.setText(f"High {fmt.signed_money(hv)} on {fmt.short_date(hd)}  ·  "
+                                     f"Low {fmt.signed_money(lv)} on {fmt.short_date(ld)}")
+        else:
+            self.chart_stats.setText("")
+        self.chart.setVisible(bool(total))
+        self.chart_empty.setVisible(not total)
+
+    def _toggle_line(self, key: str, on: bool) -> None:
+        hidden = set(self.chart.hidden)
+        if on:
+            hidden.discard(key)
+        else:
+            hidden.add(key)
+        if len(hidden) >= len(self.chart.series):  # keep at least one line
+            return
+        self.chart.set_hidden(hidden)
+        self.legend_chips[key].set_visible_line(on)
+        self.ctx.repos.settings.set("ui.dashboard.hidden_lines", sorted(hidden))
 
     def _fill_today(self) -> None:
         p = theme.palette()

@@ -99,6 +99,11 @@ CATEGORICAL = (
     "#D16BA5", "#7F8FA6", "#5FD3A0", "#C9A86B", "#6B8CD1",
 )
 
+# Dashboard cumulative P/L: one line per portfolio, in portfolio order (blue, orange, pink from CATEGORICAL), beside the
+# all-portfolios total in `text`. Validated as a set with the total (data-viz checks, all pairs, on `surface`).
+PORTFOLIO_SERIES = (CATEGORICAL[0], CATEGORICAL[5], CATEGORICAL[6])
+DASH_CHART_H = 280  # Dashboard cumulative P/L chart
+
 TOAST_MS = 5000
 TOAST_FADE_MS = 150
 SHIMMER_MS = 1200

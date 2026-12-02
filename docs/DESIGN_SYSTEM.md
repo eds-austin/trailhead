@@ -205,10 +205,11 @@ Global setup comes from tokens: `pg.setConfigOptions(antialias=True, background=
 | Dividend ex-date | Small `info` tick on the x-axis |
 | Crosshair | `text_faint` 1px, with an OHLC readout in `num` at the top left |
 | Equity curve | `accent` 2px line with a 10% `accent` fill below; deposits as a `text_faint` step line |
+| Dashboard cumulative P/L | Full-width panel, 280px (`DASH_CHART_H`). The all-portfolios total in `text` 2.5px, filled at the tint alpha in `positive` above $0 and `negative` below; one 1.75px line per portfolio in `PORTFOLIO_SERIES` (blue, orange, pink from the categorical palette, in portfolio order; a 4th+ portfolio folds into "Other" in `text_muted`). Legend chips (swatch, name, P/L) toggle lines. Hover: `text_faint` crosshair, 8px dots with a 2px `surface` ring, read-out card on `surface3` |
 | R histogram | 0.5R bins. Bars `positive` for > 0 and `negative` for < 0. Expectancy shown as a vertical `accent` dashed line labeled "E = 1.52R". |
 | Allocation | Horizontal bars by position in a single `accent` hue, ordered by size. The sector donut uses the categorical palette below. |
 
-**Categorical palette** (for sectors only, in this order): `#4C9AFF`, `#22C3D6`, `#9A8CFF`, `#E3B341`, `#2FBF71`, `#F28C5B`, `#D16BA5`, `#7F8FA6`, `#5FD3A0`, `#C9A86B`, `#6B8CD1`. Gains and losses are never encoded with these colors.
+**Categorical palette** (for sectors, and three slots for the Dashboard's portfolio lines, in this order): `#4C9AFF`, `#22C3D6`, `#9A8CFF`, `#E3B341`, `#2FBF71`, `#F28C5B`, `#D16BA5`, `#7F8FA6`, `#5FD3A0`, `#C9A86B`, `#6B8CD1`. Gains and losses are never encoded with these colors.
 
 ---
 
