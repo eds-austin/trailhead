@@ -3,6 +3,7 @@ from decimal import Decimal as D
 
 from trailhead.core.holdings import evaluate_holdings, next_dividend, trailing_per_share
 from trailhead.core.models import CashEvent, CashKind, Dividend, Portfolio, Side, Trade
+from trailhead.core.price_basis import PriceBasis
 from trailhead.core.snapshot import MarketView
 from trailhead.core.stats import PeriodKey, period_for
 from trailhead.portfolio_types.long_term.dashboard import build_summary
@@ -29,7 +30,7 @@ QUARTERLY = [div("KO", date(2025, 11, 28), "0.51"), div("KO", date(2026, 3, 13),
 
 def _snap(trades, cash=(), market=None, history=None):
     market = market or {"KO": MarketView(last=D(70), prev_close=D(69))}
-    return evaluate_holdings(PF, trades, list(cash), market, history or {}, TODAY)
+    return evaluate_holdings(PF, PriceBasis.build(trades), list(cash), market, history or {}, TODAY)
 
 
 def test_total_return_counts_dividends_and_drip_without_double_counting():

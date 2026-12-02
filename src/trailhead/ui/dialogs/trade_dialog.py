@@ -242,7 +242,7 @@ class TradeDialog(UnknownSymbolMixin, AppDialog):
             w.textChanged.connect(lambda _t: self._update_live())
         self.lot.currentIndexChanged.connect(lambda _i: self._on_lot_changed())
         self.split_check.toggled.connect(lambda _b: self._update_live())
-        self.date.dateChanged.connect(lambda _d: self._update_live())
+        self.date.dateChanged.connect(lambda _d: self._on_lot_changed())  # a back-dated sell is in that day's shares
         self.exit_plan.currentIndexChanged.connect(lambda _i: self._update_live())
         chain = [self.symbol, self.date, self.shares, self.price, self.stop, self.strategy, self.timeframe,
                  self.exit_plan, self.lot, self.sell_shares, self.sell_price, self.notes, self.primary_btn]
@@ -419,10 +419,27 @@ class TradeDialog(UnknownSymbolMixin, AppDialog):
             return
         super().keyPressEvent(e)
 
+    # A sell is typed in the shares and prices of its own date; the lots are in today's (post-split, post-spin-off)
+    # terms. These convert at that seam, through the portfolio's Price basis.
+    def _day(self) -> date:
+        return _pydate(self.date.date())
+
+    def _today_shares(self, n: Decimal) -> Decimal:
+        b = self.snap.basis
+        return b.shares_today(self.sym(), self._day(), n) if b is not None else n
+
+    def _then_shares(self, n: Decimal) -> Decimal:
+        b = self.snap.basis
+        return b.shares_to_store(self.sym(), self._day(), n) if b is not None else n
+
+    def _then_price(self, p: Decimal) -> Decimal:
+        b = self.snap.basis
+        return b.price_to_store(self.sym(), self._day(), p) if b is not None else p
+
     def _apply_tranche(self) -> None:
         n = self._tranche()
         if n:
-            self.sell_shares.set_value(n, 0)
+            self.sell_shares.set_value(self._then_shares(n), 0)
 
     def _suggested(self) -> int:
         p, s = self.price.value(), self.stop.value()
@@ -442,7 +459,7 @@ class TradeDialog(UnknownSymbolMixin, AppDialog):
 
     def _on_lot_changed(self) -> None:
         t = self._tranche()
-        self.use_tranche.setText(f"Suggested tranche: {fmt.shares(t)}" if t else "")
+        self.use_tranche.setText(f"Suggested tranche: {fmt.shares(self._then_shares(t))}" if t else "")
         self.use_tranche.setVisible(bool(t))
         self._update_live()
 
@@ -545,21 +562,23 @@ class TradeDialog(UnknownSymbolMixin, AppDialog):
             self._warnings.append(low)
 
     def _sell_plan(self) -> tuple[list[tuple[int, Decimal]] | None, str | None]:
+        """Lots and shares to sell, in today's shares (convert with `_then_shares` to store)."""
         lot = self._selected_lot()
-        n = self.sell_shares.value()
-        if lot is None or n is None or n <= 0:
+        typed = self.sell_shares.value()
+        if lot is None or typed is None or typed <= 0:
             return None, None
+        n = self._today_shares(typed)
         excl = self._exclude_sell_id()
         rem = remaining_excluding(lot, excl)
         if n <= rem:
             return [(lot.id, n)], None
         if self.edit_trade is not None:
-            return None, f"Lot #{lot.no} has only {fmt.shares(rem)} shares open"
+            return None, f"Lot #{lot.no} has only {fmt.shares(self._then_shares(rem))} shares open"
         try:
             plan = fifo_allocate(self._open_lots(), n, first_lot_id=lot.id, exclude_sell_id=excl)
         except LedgerError:
             total = sum((remaining_excluding(x, excl) for x in self._open_lots()), ZERO)
-            return None, f"Only {fmt.shares(total)} shares of {self.sym()} are open"
+            return None, f"Only {fmt.shares(self._then_shares(total))} shares of {self.sym()} are open"
         return plan, None
 
     def _update_sell_panel(self) -> None:
@@ -568,14 +587,14 @@ class TradeDialog(UnknownSymbolMixin, AppDialog):
         lot = self._selected_lot()
         if not self._stop_out_touched and lot is not None:
             self.stop_out.blockSignals(True)
-            self.stop_out.setChecked(price is not None and price <= lot.current_stop)
+            self.stop_out.setChecked(price is not None and price <= self._then_price(lot.current_stop))
             self.stop_out.blockSignals(False)
         lots = {lot.id: lot for lot in self.snap.lots}
         self.split_strip.setVisible(bool(plan and len(plan) > 1))
         if plan and len(plan) > 1:
             self.split_label.setText(
                 "This sell is larger than the selected lot. Split: "
-                + ", ".join(f"#{lots[lid].no} × {fmt.shares(q)}" for lid, q in plan))
+                + ", ".join(f"#{lots[lid].no} × {fmt.shares(self._then_shares(q))}" for lid, q in plan))
         if err:
             self.realized_line.setText(err)
             return
@@ -585,7 +604,7 @@ class TradeDialog(UnknownSymbolMixin, AppDialog):
         if plan is None or price is None:
             self.realized_line.setText("Realized: —")
             return
-        pl = sum((q * (price - lots[lid].entry) for lid, q in plan), ZERO)
+        pl = sum((self._then_shares(q) * (price - self._then_price(lots[lid].entry)) for lid, q in plan), ZERO)
         risk = sum((lots[lid].shares * lots[lid].r for lid, _ in plan), ZERO)
         r = pl / risk if risk else None
         self.realized_line.setText(f"Realized: {fmt.signed_money(pl)} · {fmt.r_mult(r)}")
@@ -682,15 +701,16 @@ class TradeDialog(UnknownSymbolMixin, AppDialog):
                     return False
                 reason = "STOP" if self.stop_out.isChecked() else None
                 if len(plan) > 1 and not self.split_check.isChecked():
-                    g.set_error("sell_shares", f"Lot #{lot.no} has only {fmt.shares(plan[0][1])} shares open")
+                    g.set_error("sell_shares",
+                                f"Lot #{lot.no} has only {fmt.shares(self._then_shares(plan[0][1]))} shares open")
                     return False
                 if self.edit_trade is not None:
                     t = replace(self.edit_trade, trade_date=d, price=price, shares=n, lot_id=lot.id, notes=notes,
                                 exit_reason=reason)
                     self.result_trades = [self.ctx.repos.trades.update(t)]
                 else:
-                    trades = [Trade(None, pid, self.sym(), Side.SELL, d, q, price, lot_id=lid, notes=notes,
-                                    exit_reason=reason)
+                    trades = [Trade(None, pid, self.sym(), Side.SELL, d, self._then_shares(q), price, lot_id=lid,
+                                    notes=notes, exit_reason=reason)
                               for lid, q in plan]
                     self.result_trades = self.ctx.repos.trades.add_many(trades)
         except RepoError as e:

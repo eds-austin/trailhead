@@ -13,7 +13,8 @@ from ...context import AppContext
 from ...core.dividends import DividendProposal
 from ...core.holdings import HoldingView
 from ...core.models import CashEvent, Portfolio, Trade
-from ...core.splits import Split, clean_ratio, looks_like_spinoff, split_factor
+from ...core.price_basis import View
+from ...core.splits import clean_ratio, looks_like_spinoff
 from ...data.repo import RepoError
 from ...portfolio_types.long_term.service import Reinvestment, record_dividend
 from .. import format as fmt
@@ -49,8 +50,10 @@ class ConfirmDividendDialog(AppDialog):
         self.result: tuple[CashEvent, Trade | None] | None = None
         today = ctx.today()
         if proposal is not None:
-            f = split_factor(holding.splits, holding.symbol, proposal.ex_date)  # in that day's shares, as paid
-            intro = (f"{fmt.shares(proposal.shares / f)} sh × {fmt.number(proposal.amount_per_share * f, 4)} per share"
+            # in that day's shares, as paid (the total is the same in any terms)
+            then = self._basis().shares_to_store(holding.symbol, proposal.ex_date, proposal.shares)
+            per = proposal.amount_per_share * proposal.shares / then if then else proposal.amount_per_share
+            intro = (f"{fmt.shares(then)} sh × {fmt.number(per, 4)} per share"
                      f" · ex-date {fmt.short_date(proposal.ex_date)}"
                      + (f" · pays {fmt.short_date(proposal.pay_date)}" if proposal.pay_date else ""))
             paid = proposal.pay_date if proposal.pay_date and proposal.pay_date <= today else min(proposal.ex_date,
@@ -104,6 +107,13 @@ class ConfirmDividendDialog(AppDialog):
         self._prefill_price()
         self._on_reinvest()
 
+    def _basis(self):
+        if getattr(self, "_basis_cache", None) is None:
+            from ...portfolio_types.price_basis import load_price_basis
+
+            self._basis_cache = load_price_basis(self.ctx.repos, self.portfolio.id)  # type: ignore[arg-type]
+        return self._basis_cache
+
     # ------------------------------------------------------------------ live
     def _prefill_price(self) -> None:
         """Close on the payment date (DRIP plans buy on the pay date), else the last price. Yahoo's closes are in
@@ -114,9 +124,12 @@ class ConfirmDividendDialog(AppDialog):
         sym, day = self.holding.symbol, _pydate(self.paid.date())
         bars = [b for b in self.ctx.repos.market.bars(sym, end=day) if b.close is not None]
         if bars and (day - bars[-1].date).days <= 5:
-            splits = [Split(m.symbol, m.ex_date, clean_ratio(m.ratio)) for m in self.ctx.repos.splits.market([sym])
-                      if not looks_like_spinoff(m.ratio)]
-            self.r_price.set_value(bars[-1].close * split_factor(splits, sym, day))
+            close = self._basis().bars(View.REAL, sym, bars[-1:])[0].close  # spin-off adjustment undone
+            factor = Decimal(1)  # every provider split after that day, recorded or not: Yahoo adjusts for them all
+            for m in self.ctx.repos.splits.market([sym]):
+                if m.ex_date > day and not looks_like_spinoff(m.ratio):
+                    factor *= clean_ratio(m.ratio)
+            self.r_price.set_value((close * factor).quantize(Decimal("0.0001")))  # type: ignore[operator]
         else:
             self.r_price.set_value(self.holding.last)
 

@@ -28,11 +28,12 @@ from ...ui.widgets.kpi_card import KpiStrip
 from ...ui.widgets.price_peek import PeekController, PeekInfo
 from ...ui.widgets.search_field import SearchField
 from ...ui.widgets.segmented import Segmented
+from ..price_basis import pl_points
 from ..stock_trading.positions_view import PositionsView
 from ..stock_trading.service import dividends_by_position, pending_dividends_for
 from .allocation import AllocationBars
 from .kpis import KPI_CARDS, compute_kpis
-from .service import load_holdings, pl_points
+from .service import load_holdings
 from .table_model import COLUMNS, NODE_ROLE, HoldingsTreeModel, action_buttons
 
 ALLOC_W = 300

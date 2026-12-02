@@ -3,6 +3,7 @@ from decimal import Decimal as D
 
 from trailhead.core.equity import PLPoint
 from trailhead.core.models import CashEvent, CashKind, Portfolio
+from trailhead.core.price_basis import PriceBasis
 from trailhead.core.snapshot import MarketView, evaluate
 from trailhead.core.stats import PeriodKey, period_for
 from trailhead.portfolio_types.stock_trading.dashboard import build_summary
@@ -15,7 +16,7 @@ TODAY = date(2026, 11, 20)
 def _snap(market, cash=()):
     pf = Portfolio(1, "Swing", D(10000))
     trades = [buy(1, "AAA", date(2026, 10, 1), 10, 100, 90), buy(2, "BBB", date(2026, 10, 1), 10, 50, 45)]
-    return evaluate(pf, trades, [], list(cash), market, TODAY)
+    return evaluate(pf, PriceBasis.build(trades), list(cash), market, TODAY)
 
 
 def test_stop_hit_risk_and_earnings_items():

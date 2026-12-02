@@ -72,9 +72,10 @@ class StopDialog(AppDialog):
             return False
         q = self.date.date()
         reason = StopReason.LADDER_CONFIRMED if v == lv.state.ladder_stop else StopReason.MANUAL
-        from ...portfolio_types.stock_trading.service import stop_as_stored
+        from ...portfolio_types.price_basis import load_price_basis
 
         on = date(q.year(), q.month(), q.day())
-        stored = stop_as_stored(self.ctx.repos, lv.lot.buy.portfolio_id, lv.lot.symbol, on, v)
+        basis = load_price_basis(self.ctx.repos, lv.lot.buy.portfolio_id)
+        stored = basis.price_to_store(lv.lot.symbol, on, v)  # in that day's prices
         self.ctx.repos.stops.add(StopChange(None, lv.lot.id, on, stored, reason))
         return True

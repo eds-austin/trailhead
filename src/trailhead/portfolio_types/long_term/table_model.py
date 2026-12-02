@@ -221,7 +221,7 @@ class HoldingsTreeModel(QAbstractItemModel):
                 c = child_cell(node, col.key)
                 return c if role == CELL_ROLE else c.text
             if role == Qt.ItemDataRole.ToolTipRole:
-                return child_tooltip(node)
+                return child_tooltip(node, self._snapshot.basis if self._snapshot else None)
             return None
         if role in (CELL_ROLE, Qt.ItemDataRole.DisplayRole):
             c = self._cell(node.pv, col.key)
@@ -446,11 +446,12 @@ def _lot(node: _Node, lot_id: int | None):
     return next((lot for lot in node.pv.lots if lot.id == lot_id), None)
 
 
-def _entered_as(t: Trade) -> str:
-    if t.split_factor == 1:
+def _entered_as(t: Trade, basis) -> str:
+    """"Entered as …" when the trade is shown in other terms than typed (after an applied split)."""
+    e = basis.as_entered(t) if basis is not None else t
+    if (e.shares, e.price) == (t.shares, t.price):
         return ""
-    return (f"\nEntered as {fmt.shares(t.shares / t.split_factor)} @ {fmt.price(t.price * t.split_factor)}"
-            " · shown in post-split shares")
+    return f"\nEntered as {fmt.shares(e.shares)} @ {fmt.price(e.price)} · shown in post-split shares"
 
 
 def child_cell(node: _Node, key: str) -> Cell:
@@ -523,7 +524,7 @@ def _moved(node: _Node) -> Decimal:
     return sum((per * n for lot in node.pv.lots for on, per, n in lot.basis_cuts if on == so.ex_date), Decimal(0))
 
 
-def child_tooltip(node: _Node) -> str | None:
+def child_tooltip(node: _Node, basis=None) -> str | None:
     if node.kind == "spinoff":
         so = node.split
         return (f"{so.parent} spun off {so.child} on {fmt.short_date(so.ex_date)}. {so.cost_pct * 100:.4g}% of the "
@@ -552,12 +553,14 @@ def child_tooltip(node: _Node) -> str | None:
         if lot is not None and lot.basis_cuts:
             lines.append(f"Cost now {fmt.price(lot.entry)} per share after "
                          f"{fmt.money(lot.basis_moved)} moved to spun-off shares")
-        if t.initial_stop is not None or t.target_price is not None:
-            lines.append(f"Stop {fmt.price(t.initial_stop)} · target {fmt.price(t.target_price)}")
+        stop = lot.stop_level if lot is not None else t.initial_stop
+        target = lot.target if lot is not None else t.target_price
+        if stop is not None or target is not None:
+            lines.append(f"Stop {fmt.price(stop)} · target {fmt.price(target)}")
         if t.notes:
             lines.append(t.notes)
-        return "\n".join(lines) + _entered_as(t)
+        return "\n".join(lines) + _entered_as(t, basis)
     lot = _lot(node, t.lot_id)
     pl = t.shares * (t.price - lot.entry) if lot else None
     return (f"{t.symbol} SELL: {fmt.shares(t.shares)} @ {fmt.price(t.price)} · realized {fmt.signed_money(pl)}"
-            + (f"\n{t.notes}" if t.notes else "") + _entered_as(t))
+            + (f"\n{t.notes}" if t.notes else "") + _entered_as(t, basis))

@@ -39,9 +39,9 @@ class LongTermType(PortfolioType):
         )
 
     def dashboard_summary(self, ctx: AppContext, portfolio: Portfolio, period: Period) -> DashboardSummary:
+        from ..price_basis import pl_points
         from ..stock_trading.service import dividends_by_position, pending_dividends_for
         from .dashboard import build_summary
-        from .service import pl_points
 
         today = ctx.today()
         snap = load_holdings(ctx.repos, portfolio, today)

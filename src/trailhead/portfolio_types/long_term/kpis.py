@@ -58,8 +58,8 @@ def _tone(v: Decimal | None) -> str | None:
 
 def compute_kpis(snap: HoldingsSnapshot, period: Period, period_key: PeriodKey | str = PeriodKey.YTD,
                  points: list | None = None) -> dict[str, KpiData]:
-    """`points`: the full daily P/L series (service.pl_points); with a Period other than All, Total return shows
-    the return earned in the period and the all-time figure goes in the subtitle."""
+    """`points`: the full daily P/L series (portfolio_types/price_basis.pl_points); with a Period other than All,
+    Total return shows the return earned in the period and the all-time figure goes in the subtitle."""
     plabel = PERIOD_LABELS.get(PeriodKey(period_key), str(period_key))
     open_h = snap.open_holdings
     has_prices = any(h.last is not None for h in open_h)

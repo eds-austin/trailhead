@@ -10,9 +10,10 @@ from dataclasses import dataclass, field
 from datetime import date
 from decimal import Decimal
 
-from .models import CashEvent, CashKind, Portfolio, StopChange, Trade
+from .models import CashEvent, CashKind, Portfolio, Trade
 from .money import ZERO, dsum, safe_div
-from .positions import Lot, Position, build_lots, build_positions
+from .positions import Lot, Position, build_positions
+from .price_basis import PriceBasis
 from .r_engine import ActionDue, ActionKind, LadderState, evaluate_ladder, high_water_mark
 
 
@@ -278,6 +279,7 @@ class PortfolioSnapshot:
     trades: list[Trade]
     today: date
     lot_views: dict[int, LotView] = field(default_factory=dict)
+    basis: PriceBasis | None = None  # the trades, stops and prices this snapshot was built from
 
     @property
     def open_positions(self) -> list[PositionView]:
@@ -353,15 +355,11 @@ def position_dividends(position: Position, cash_events: Iterable[CashEvent]) -> 
     return total
 
 
-def evaluate(portfolio: Portfolio, trades: Sequence[Trade], stop_changes: Sequence[StopChange],
-             cash_events: Sequence[CashEvent], market: Mapping[str, MarketView], today: date,
-             spinoffs: Sequence = ()) -> PortfolioSnapshot:
-    """`spinoffs` (core.spinoffs.Spinoff) scale the parent lots from their ex-dates; the market closes must be in
-    the same post-spin-off prices (core.spinoffs.scale_closes)."""
-    from .spinoffs import basis_cuts
-
-    lots = build_lots(trades, stop_changes)
-    basis_cuts(lots, spinoffs)
+def evaluate(portfolio: Portfolio, basis: PriceBasis, cash_events: Sequence[CashEvent],
+             market: Mapping[str, MarketView], today: date) -> PortfolioSnapshot:
+    """`market` closes must be in the Price basis's trading view (PriceBasis.closes(View.TRADING, …)), the terms
+    its lots are in."""
+    lots = basis.lots()
     positions = build_positions(lots)
     lot_views: dict[int, LotView] = {}
     pviews: list[PositionView] = []
@@ -378,7 +376,7 @@ def evaluate(portfolio: Portfolio, trades: Sequence[Trade], stop_changes: Sequen
             lot_views[lot.id] = lv
             views.append(lv)
         pviews.append(PositionView(pos, views, mv, position_dividends(pos, cash_events), today))
-    snap = PortfolioSnapshot(portfolio, lots, pviews, list(cash_events), list(trades), today, lot_views)
+    snap = PortfolioSnapshot(portfolio, lots, pviews, list(cash_events), basis.trades(), today, lot_views, basis)
     value = snap.value
     for pv in pviews:
         pv.portfolio_value = value

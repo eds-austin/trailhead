@@ -31,9 +31,8 @@ trade's tooltip shows what you originally entered.
 
 In Long-term Holdings, an applied split appears as a **⇄ SPLIT** row in the holding's history.
 
-> [!NOTE]
-> In a Stock Trading portfolio, record any sale from before a split in post-split shares. The Stock Trading trade
-> dialog doesn't convert a back-dated sale for you; the Long-term dialog does.
+A sale dated before a split is typed the way it happened, in that day's shares and prices: both trade dialogs convert
+it to today's shares for you.
 
 ## Spin-offs
 
@@ -61,7 +60,8 @@ Dividends from before the spin-off keep their real amounts, not Yahoo's adjusted
 ### In a Long-term Holdings portfolio
 
 The parent's cost basis falls by the cost moved, and the new holding starts with exactly that cost. A sale from
-before the spin-off keeps its original cost.
+before the spin-off keeps its original cost. A stop or target you set before the spin-off moves down with the price,
+by the cost moved %, so the spin-off itself can't trigger it.
 
 ### In a Stock Trading portfolio
 

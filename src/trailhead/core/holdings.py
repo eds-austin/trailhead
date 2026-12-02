@@ -20,7 +20,8 @@ from statistics import median
 
 from .models import ASSET_TYPES, CashEvent, CashKind, Dividend, Portfolio, Side, Trade
 from .money import ZERO, dsum, safe_div
-from .positions import Lot, Position, build_lots, build_positions
+from .positions import Lot, Position, build_positions
+from .price_basis import PriceBasis
 from .snapshot import EMPTY_MARKET, MarketView, position_dividends
 
 TTM_DAYS = 365
@@ -85,11 +86,11 @@ def next_dividend(market: MarketView, history: Sequence[Dividend], today: date) 
 
 # ---------------------------------------------------------------- holding view
 def lot_stop(lot: Lot) -> Decimal | None:
-    return lot.buy.initial_stop
+    return lot.stop_level  # rescaled after a spin-off, like Stock Trading's stops
 
 
 def lot_target(lot: Lot) -> Decimal | None:
-    return lot.buy.target_price
+    return lot.target
 
 
 @dataclass
@@ -292,7 +293,7 @@ class HoldingsSnapshot:
     cash_events: list[CashEvent]
     trades: list[Trade]
     today: date
-    splits: list = field(default_factory=list)  # recorded splits of the portfolio (core.splits.Split)
+    basis: PriceBasis | None = None  # the trades, stops and prices this snapshot was built from
 
     @property
     def positions(self) -> list[HoldingView]:  # same name as PortfolioSnapshot (pending-dividend matching)
@@ -410,24 +411,19 @@ def holding_payments(position: Position, cash_events: Iterable[CashEvent]) -> li
     return sorted(out, key=lambda e: (e.event_date, e.id or 0))
 
 
-def evaluate_holdings(portfolio: Portfolio, trades: Sequence[Trade], cash_events: Sequence[CashEvent],
+def evaluate_holdings(portfolio: Portfolio, basis: PriceBasis, cash_events: Sequence[CashEvent],
                       market: Mapping[str, MarketView], history: Mapping[str, Sequence[Dividend]],
-                      today: date, spinoffs: Sequence = ()) -> HoldingsSnapshot:
-    from .spinoffs import basis_cuts
-
-    lots = build_lots(trades)
-    basis_cuts(lots, spinoffs)
+                      today: date) -> HoldingsSnapshot:
+    lots = basis.lots()
     views = []
     for pos in build_positions(lots):
         views.append(HoldingView(pos, market.get(pos.symbol, EMPTY_MARKET), history.get(pos.symbol, ()),
                                  position_dividends(pos, cash_events), holding_payments(pos, cash_events), today))
-    snap = HoldingsSnapshot(portfolio, lots, views, list(cash_events), list(trades), today)
+    snap = HoldingsSnapshot(portfolio, lots, views, list(cash_events), basis.trades(), today, basis=basis)
     value = snap.value
     for h in views:
         h.portfolio_value = value
-        end = h.position.close_date
-        h.spinoffs = [s for s in spinoffs if s.parent == h.symbol and h.position.open_date < s.ex_date
-                      and (end is None or s.ex_date <= end)]
+        h.splits, h.spinoffs = basis.events_for(h.symbol, h.position.open_date, h.position.close_date)
     return snap
 
 

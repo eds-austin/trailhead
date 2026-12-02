@@ -1,19 +1,19 @@
-"""Stock splits (pure). Stored trades keep the values as typed; recorded (APPLIED) splits put earlier trades into
-post-split terms when a portfolio is loaded: shares × factor, prices / factor, cost unchanged.
+"""Stock splits (pure): recorded splits, ratio labels, and which provider splits still need the user's answer.
 
-The data provider's prices and per-share dividends are split-adjusted, so adjusted trades match them. A split is
-never applied silently: the user may have entered old trades split-adjusted already (status IGNORED).
+Converting trades and stops into post-split terms is the Price basis's job (core/price_basis.py). The data provider's
+prices and per-share dividends are split-adjusted, so adjusted trades match them. A split is never applied silently:
+the user may have entered old trades split-adjusted already (status IGNORED).
 """
 
 from __future__ import annotations
 
 from collections.abc import Iterable, Sequence
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
 from datetime import date, timedelta
 from decimal import Decimal
 from fractions import Fraction
 
-from .models import Side, StopChange, Trade
+from .models import Side, Trade
 from .money import ZERO
 
 APPLIED = "APPLIED"
@@ -95,46 +95,6 @@ def looks_like_spinoff(ratio: Decimal) -> bool:
     return ratio > ONE and _quarters(ratio) is None and _quarters(ONE / ratio) is None
 
 
-def split_factor(splits: Iterable[Split], symbol: str, on: date) -> Decimal:
-    """Shares on `on` × factor = today's shares. A trade dated on the ex-date is already post-split."""
-    f = ONE
-    for s in splits:
-        if s.status == APPLIED and s.symbol == symbol and s.ex_date > on:
-            f *= s.ratio
-    return f
-
-
-def _div(v: Decimal | None, f: Decimal) -> Decimal | None:
-    return None if v is None else v / f
-
-
-def adjust_trade(t: Trade, splits: Sequence[Split]) -> Trade:
-    f = split_factor(splits, t.symbol, t.trade_date)
-    if f == ONE:
-        return t
-    shares = (t.shares * f).quantize(SHARE_Q)
-    price = t.price * t.shares / shares if shares else t.price / f  # cost unchanged, even for 1-for-3
-    return replace(t, shares=shares, price=price, initial_stop=_div(t.initial_stop, f),
-                   target_price=_div(t.target_price, f), split_factor=f)
-
-
-def adjust_trades(trades: Iterable[Trade], splits: Sequence[Split]) -> list[Trade]:
-    splits = [s for s in splits if s.status == APPLIED]
-    return [adjust_trade(t, splits) for t in trades] if splits else list(trades)
-
-
-def adjust_stops(stops: Iterable[StopChange], trades: Iterable[Trade], splits: Sequence[Split]) -> list[StopChange]:
-    splits = [s for s in splits if s.status == APPLIED]
-    if not splits:
-        return list(stops)
-    sym = {t.id: t.symbol for t in trades}
-    out = []
-    for s in stops:
-        f = split_factor(splits, sym.get(s.lot_id, ""), s.effective_date)
-        out.append(s if f == ONE else replace(s, stop=s.stop / f))
-    return out
-
-
 def _held(trades: Iterable[Trade], symbol: str, at_end_of: date) -> Decimal:
     total = ZERO
     for t in trades:
@@ -146,8 +106,11 @@ def _held(trades: Iterable[Trade], symbol: str, at_end_of: date) -> Decimal:
 def pending_splits(trades: Sequence[Trade], market: Iterable[Split], recorded: Sequence[Split],
                    today: date) -> list[SplitProposal]:
     """Provider splits on which shares were held (the day before) and that the user hasn't applied or ignored."""
+    from .price_basis import PriceBasis
+
     done = {(s.symbol, s.ex_date) for s in recorded}
-    adjusted = adjust_trades(trades, recorded)  # today's terms
+    basis = PriceBasis.build(trades, splits=recorded)
+    adjusted = basis.trades()  # today's terms
     first: dict[str, date] = {}
     for t in trades:
         if t.symbol not in first or t.trade_date < first[t.symbol]:
@@ -161,6 +124,6 @@ def pending_splits(trades: Sequence[Trade], market: Iterable[Split], recorded: S
         day = m.ex_date - timedelta(days=1)
         held = _held(adjusted, m.symbol, day)
         if held > 0:
-            then = held / split_factor(recorded, m.symbol, day)
+            then = basis.shares_to_store(m.symbol, day, held)
             out.append(SplitProposal(m.symbol, m.ex_date, clean_ratio(m.ratio), then, first[m.symbol]))
     return sorted(out, key=lambda p: (p.ex_date, p.symbol))

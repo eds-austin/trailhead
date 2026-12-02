@@ -14,6 +14,7 @@ from decimal import Decimal
 
 from .models import CashEvent, CashKind, Side, Trade
 from .money import ZERO
+from .price_basis import PriceBasis
 
 
 @dataclass(frozen=True)
@@ -26,13 +27,16 @@ class PLPoint:
     market_value: Decimal
 
 
-def pl_curve(trades: Sequence[Trade], cash_events: Sequence[CashEvent], closes: Mapping[str, Mapping[date, Decimal]],
+def pl_curve(basis: PriceBasis, cash_events: Sequence[CashEvent], closes: Mapping[str, Mapping[date, Decimal]],
              end: date, start: date | None = None, last_prices: Mapping[str, Decimal] | None = None,
-             weekdays_only: bool = True, basis_cuts: Sequence = ()) -> list[PLPoint]:
-    """Daily cumulative P/L. Unrealized uses each day's close (carried forward; a symbol with no close yet is
-    valued at cost). On `end`, `last_prices` override the close. With `start`, values are rebased so the curve
-    shows P/L earned within the period (first point = 0). `basis_cuts` (core.spinoffs.BasisCut) move cost out of a
-    parent on a spin-off's ex-date; the new company's lot is a BUY that day."""
+             weekdays_only: bool = True) -> list[PLPoint]:
+    """Daily cumulative P/L. `closes` must be in the real view (PriceBasis.closes(View.REAL, …)): actual dollars.
+    Unrealized uses each day's close (carried forward; a symbol with no close yet is valued at cost). On `end`,
+    `last_prices` override the close. With `start`, values are rebased so the curve shows P/L earned within the
+    period (first point = 0). Spin-offs move cost out of a parent on the ex-date; the new company's lot is a BUY
+    that day."""
+    trades = basis.trades()
+    basis_cuts = basis.basis_cuts()
     if not trades:
         return []
     entry = {t.id: t.price for t in trades if t.side == Side.BUY}

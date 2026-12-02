@@ -2,6 +2,7 @@ from datetime import date
 from decimal import Decimal as D
 
 from trailhead.core.positions import build_lots, build_positions
+from trailhead.core.price_basis import PriceBasis
 from trailhead.core.snapshot import MarketView, evaluate
 from trailhead.core.stats import (
     Period,
@@ -37,7 +38,7 @@ def test_golden_stats(golden):
 
 def test_golden_snapshot(golden):
     pf, trades, cash = golden
-    snap = evaluate(pf, trades, [], cash, {}, date(2016, 9, 1))
+    snap = evaluate(pf, PriceBasis.build(trades), cash, {}, date(2016, 9, 1))
     assert snap.value == 0  # closed position, no cash balance in a stock-trading portfolio
     assert snap.deployed == 0
     assert snap.open_risk == 0
@@ -94,7 +95,7 @@ def test_open_position_metrics():
     cash = [CashEvent(1, 1, date(2026, 10, 1), CashKind.DEPOSIT, D(50000))]
     mv = {"NVDA": MarketView(last=D("127"), prev_close=D("125"),
                              closes=[(date(2026, 10, 5), D("126.20"))])}
-    snap = evaluate(pf, trades, [], cash, mv, date(2026, 11, 19))
+    snap = evaluate(pf, PriceBasis.build(trades), cash, mv, date(2026, 11, 19))
     p = snap.positions[0]
     assert snap.value == snap.market_value == D(12700)  # positions only; deposits are ignored
     assert p.pct_of_portfolio == 1

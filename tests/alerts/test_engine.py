@@ -3,6 +3,7 @@ from decimal import Decimal as D
 
 from trailhead.alerts.engine import AlertKind, AlertSettings, date_level, evaluate
 from trailhead.core.models import Portfolio, Side, StopChange, StopReason, Trade
+from trailhead.core.price_basis import PriceBasis
 from trailhead.core.snapshot import MarketView
 from trailhead.core.snapshot import evaluate as snapshot
 
@@ -14,7 +15,7 @@ def _snap(last, high=None, stops=(), earnings=None):
     trades = [Trade(1, 1, "NVDA", Side.BUY, date(2026, 10, 2), D(100), D(120), initial_stop=D(114))]
     highs = [(date(2026, 10, 5), D(high))] if high else []
     mv = {"NVDA": MarketView(last=D(last), prev_close=D(last), closes=highs, next_earnings=earnings)}
-    return snapshot(PF, trades, list(stops), [], mv, TODAY)
+    return snapshot(PF, PriceBasis.build(trades, list(stops)), [], mv, TODAY)
 
 
 def kinds(alerts):
@@ -58,6 +59,6 @@ def test_target_category_depends_on_suggested_sale():
     trades = [Trade(1, 1, "NVDA", Side.BUY, date(2026, 10, 2), D(100), D(120), initial_stop=D(114)),
               Trade(2, 1, "NVDA", Side.SELL, date(2026, 10, 6), D(25), D(126), lot_id=1)]
     mv = {"NVDA": MarketView(last=D("126.50"), prev_close=D("126.50"), closes=[(date(2026, 10, 5), D("126.80"))])}
-    b = evaluate(snapshot(PF, trades, [], [], mv, TODAY))
+    b = evaluate(snapshot(PF, PriceBasis.build(trades), [], mv, TODAY))
     assert kinds(b) == [AlertKind.TARGET_REACHED] and not b[0].sells and b[0].category == "TARGET_STOP"
     assert evaluate(_snap("113.90"))[0].category == "STOP_HIT"

@@ -4,6 +4,7 @@ from datetime import UTC, date, datetime
 from decimal import Decimal as D
 
 from trailhead.core.models import Portfolio, Side, Trade
+from trailhead.core.price_basis import PriceBasis
 from trailhead.core.r_engine import ActionKind
 from trailhead.core.snapshot import MarketView, evaluate
 
@@ -13,7 +14,7 @@ TODAY = date(2026, 11, 20)
 def _lot(mv):
     p = Portfolio(1, "Swing", D(100000), D("0.01"))
     buy = Trade(1, 1, "W", Side.BUY, date(2026, 11, 2), D(100), D(40), initial_stop=D(38), exit_plan="1-3-6")
-    snap = evaluate(p, [buy], [], [], {"W": mv}, TODAY)
+    snap = evaluate(p, PriceBasis.build([buy]), [], {"W": mv}, TODAY)
     return snap.positions[0]
 
 

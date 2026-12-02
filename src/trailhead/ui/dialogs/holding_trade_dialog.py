@@ -28,7 +28,6 @@ from ...core.metals import BY_NAME, METALS, display_symbol, is_bullion, quantity
 from ...core.models import ASSET_TYPES, Portfolio, Side, Trade
 from ...core.money import ZERO, dsum
 from ...core.positions import LedgerError, fifo_allocate, open_lots_fifo, remaining_excluding
-from ...core.splits import split_factor
 from ...data.repo import RepoError
 from .. import format as fmt
 from .. import theme
@@ -267,9 +266,23 @@ class HoldingTradeDialog(UnknownSymbolMixin, AppDialog):
         t = self.edit_trade
         return t.id if t is not None and t.side == Side.SELL else None
 
-    def _factor(self) -> Decimal:
-        """Shares on the trade date × factor = today's (post-split) shares, the terms the lots are in."""
-        return split_factor(getattr(self.snap, "splits", []), self.sym(), _pydate(self.date.date()))
+    def _day(self):
+        return _pydate(self.date.date())
+
+    def _then(self, shares: Decimal) -> Decimal:
+        """Today's (post-split) shares, the terms the lots are in, as shares on the trade date."""
+        b = self.snap.basis
+        return b.shares_to_store(self.sym(), self._day(), shares) if b is not None else shares
+
+    def _today(self, shares: Decimal) -> Decimal:
+        """Shares typed for the trade date in today's (post-split) shares."""
+        b = self.snap.basis
+        return b.shares_today(self.sym(), self._day(), shares) if b is not None else shares
+
+    def _entry_then(self, lot) -> Decimal:
+        """A lot's cost per share as of the trade date: split terms of that day, before any later spin-off."""
+        b = self.snap.basis
+        return b.price_to_store(self.sym(), self._day(), lot.entry) if b is not None else lot.entry
 
     def _available(self) -> Decimal:
         """Shares that can be sold on the trade date (for an edited SELL: its lot only, with this sell put back)."""
@@ -279,7 +292,7 @@ class HoldingTradeDialog(UnknownSymbolMixin, AppDialog):
             avail = remaining_excluding(lot, t.id) if lot else ZERO
         else:
             avail = dsum(lot.remaining for lot in open_lots_fifo(self.snap.lots, self.sym()))
-        return avail / self._factor()
+        return self._then(avail)
 
     def _on_side(self) -> None:
         buy = self.is_buy()
@@ -399,11 +412,10 @@ class HoldingTradeDialog(UnknownSymbolMixin, AppDialog):
             self.detail.setText("")
             return
         lots = {lot.id: lot for lot in self.snap.lots}
-        f = self._factor()  # lot entries are in post-split terms; the sell is in the trade date's shares
-        pl = dsum(sh * (px - lots[lid].entry * f) for lid, sh in alloc)
+        pl = dsum(sh * (px - self._entry_then(lots[lid])) for lid, sh in alloc)  # the sell is in that day's terms
         self.summary.setText(f"Proceeds {fmt.money(n * px)} · realized {fmt.signed_money(pl)}")
         self.detail.setText("FIFO: " + ", ".join(f"{fmt.shares(sh)} {u} from lot #{lots[lid].no} "
-                                                f"@ {fmt.price(lots[lid].entry * f)}" for lid, sh in alloc)
+                                                f"@ {fmt.price(self._entry_then(lots[lid]))}" for lid, sh in alloc)
                             if len(alloc) > 1 or self.edit_trade is None else "")
 
     def _allocation(self, shares: Decimal) -> list[tuple[int, Decimal]]:
@@ -412,8 +424,8 @@ class HoldingTradeDialog(UnknownSymbolMixin, AppDialog):
             if shares > self._available():
                 raise LedgerError("oversold")
             return [(t.lot_id, shares)]  # type: ignore[list-item]
-        f = self._factor()
-        return [(lid, sh / f) for lid, sh in fifo_allocate(open_lots_fifo(self.snap.lots, self.sym()), shares * f)]
+        plan = fifo_allocate(open_lots_fifo(self.snap.lots, self.sym()), self._today(shares))
+        return [(lid, self._then(sh)) for lid, sh in plan]
 
     # ------------------------------------------------------------------ save
     def submit(self) -> bool:

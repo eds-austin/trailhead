@@ -44,8 +44,18 @@ class HoldingLevelsDialog(AppDialog):
         if stop is not None and target is not None and stop >= target:
             self.grid.set_error("stop", "Must be below the target")
             return False
+        from ...portfolio_types.price_basis import load_price_basis
+
+        lots = self.holding.open_lots
+        basis = load_price_basis(self.ctx.repos, lots[0].buy.portfolio_id) if lots else None
+
+        def stored(level, lot):  # levels live on each buy, in its date's prices
+            return None if level is None or basis is None else basis.price_to_store(lot.symbol, lot.entry_date,
+                                                                                    level)
+
         try:
-            self.ctx.repos.trades.set_levels([lot.id for lot in self.holding.open_lots], stop, target)
+            for lot in lots:
+                self.ctx.repos.trades.set_levels([lot.id], stored(stop, lot), stored(target, lot))
         except RepoError as e:
             self.show_error(str(e))
             return False

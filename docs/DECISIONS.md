@@ -487,3 +487,24 @@ Choices made where PLAN.md / DESIGN_SYSTEM.md were silent or ambiguous.
   period's high and low of the total; legend chips show each line's P/L and hide / show it (remembered in
   `ui.dashboard.hidden_lines`, never all of them); hover reads out every visible line on that day. Gains / losses are
   shown only by the total's green / red fill and the signed values, never by a series colour.
+
+- **Price basis (2026-12-01, architecture review).** Every conversion between "as typed" and "as shown and computed"
+  now lives in one module, `core/price_basis.py` (`PriceBasis`, built once per portfolio from its stored trades,
+  stops, recorded splits and spin-offs; loader `portfolio_types/price_basis.load_price_basis`). It hands out finished
+  lots (post-split shares, spin-off cost cuts, rescaled stops and levels; nothing mutates them afterwards), trades in
+  today's terms, `as_entered` for tooltips, closes / bars / dividends in a **trading view** (Stock Trading: a
+  spin-off parent's earlier prices in post-spin-off terms) or a **real view** (actual dollars: Long-term and every
+  P/L curve), and the inverse for anything dated in the past (`price_to_store`, `shares_to_store`). Before, about 20
+  call sites in 12 files combined eight free functions themselves. Stored data is unchanged (no migration). The P/L
+  curve takes the basis (`portfolio_types/price_basis.pl_points`, shared by both portfolio types). Terms are in
+  GLOSSARY.md. Behaviour changes that came with it:
+  - **Read-side rounding.** Prices read out in today's terms are rounded to 0.0001; prices stored for a past date
+    keep full precision. A stop stored before a 1-for-3 consolidation used to read back as 3.0999… (1/3 isn't exact
+    in Decimal), so the ladder kept proposing a raise already confirmed; it now reads back as typed.
+  - **Long-term stops and targets rescale after a spin-off**, like Stock Trading's stops, so the spin-off's price
+    drop can't show STOP HIT. A level set from the dialog is stored on each buy in its date's terms (this also
+    fixes levels set after an applied split, which were stored in the wrong terms).
+  - **Back-dated sales in the Stock Trading trade dialog** are typed in that day's shares and prices and converted,
+    as the Long-term dialog already did; the realized preview uses the entry as of that day.
+  - **Dividend reinvestment price** uses the real view, so a pay date before a recorded spin-off gets the actual
+    price, not Yahoo's adjusted one.

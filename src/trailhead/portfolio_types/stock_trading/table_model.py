@@ -297,7 +297,7 @@ class PositionsTreeModel(QAbstractItemModel):
             if role == Qt.ItemDataRole.TextAlignmentRole:
                 return _align(col.align)
             if role == Qt.ItemDataRole.ToolTipRole:
-                return child_tooltip(node)
+                return child_tooltip(node, self._snapshot.basis if self._snapshot else None)
             return None
         if role == CELL_ROLE:
             return self._cell(node.pv, col.key)
@@ -606,12 +606,13 @@ def _stop_history(lv) -> str:
     return "".join(lines)
 
 
-def child_tooltip(node: _Node) -> str | None:
+def child_tooltip(node: _Node, basis=None) -> str | None:
     tip = _child_tooltip(node)
     t = node.trade
-    if tip and t is not None and t.split_factor != 1:
-        tip += (f"\nEntered as {fmt.shares(t.shares / t.split_factor)} @ {fmt.price(t.price * t.split_factor)}"
-                " · shown in post-split shares")
+    if tip and t is not None and basis is not None:
+        e = basis.as_entered(t)
+        if (e.shares, e.price) != (t.shares, t.price):
+            tip += f"\nEntered as {fmt.shares(e.shares)} @ {fmt.price(e.price)} · shown in post-split shares"
     return tip
 
 

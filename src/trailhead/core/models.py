@@ -70,7 +70,6 @@ class Trade:
     target_price: Decimal | None = None  # BUY only (Long-term Holdings): optional profit target
     drip: bool = False  # BUY only: bought by reinvesting a dividend
     spinoff_of: str | None = None  # BUY only: lot received in a spin-off of this parent symbol
-    split_factor: Decimal = Decimal(1)  # not stored: > 1 when shown in post-split shares (see core/splits.py)
 
     @property
     def is_stop_out(self) -> bool:

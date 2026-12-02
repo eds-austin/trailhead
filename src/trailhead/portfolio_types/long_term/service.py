@@ -13,27 +13,19 @@ from ..stock_trading.service import first_buy_dates, market_views
 
 
 def load_holdings(repos: Repos, portfolio: Portfolio, today: date) -> HoldingsSnapshot:
-    from ..splits import adjusted_trades
+    from ...core.price_basis import View
+    from ..price_basis import load_price_basis
 
     assert portfolio.id is not None
-    trades, splits = adjusted_trades(repos, portfolio.id)  # earlier trades in post-split shares
+    basis = load_price_basis(repos, portfolio.id)
     cash = repos.cash.list(portfolio.id)
-    firsts = first_buy_dates(trades)
-    mv = market_views(repos, firsts)
-    from ...core.spinoffs import restore_dividends
-
-    spinoffs = repos.spinoffs.list(portfolio.id)
+    firsts = first_buy_dates(basis.trades())
+    mv = market_views(repos, firsts, basis, View.REAL)
     history: dict[str, list] = {}
     divs = repos.market.dividends(list(firsts), since=today - timedelta(days=DIV_HISTORY_DAYS))
-    for d in restore_dividends(divs, spinoffs):
+    for d in basis.dividends(divs):
         history.setdefault(d.symbol, []).append(d)
-    snap = evaluate_holdings(portfolio, trades, cash, mv, history, today, spinoffs)
-    snap.splits = splits
-    for h in snap.holdings:
-        end = h.position.close_date
-        h.splits = [s for s in splits if s.symbol == h.symbol and s.status == "APPLIED"
-                    and h.position.open_date < s.ex_date and (end is None or s.ex_date <= end)]
-    return snap
+    return evaluate_holdings(portfolio, basis, cash, mv, history, today)
 
 
 @dataclass(frozen=True)
@@ -76,22 +68,3 @@ def record_dividend(repos: Repos, portfolio_id: int, symbol: str, amount: Decima
             repos.cash.delete(ev.id)  # type: ignore[arg-type]
             raise
     return ev, buy
-
-
-def pl_points(repos: Repos, snap: HoldingsSnapshot, today: date, start: date | None = None) -> list:
-    """Daily cumulative P/L (core.equity.PLPoint) at daily closes: spin-off cost moves and Yahoo's spin-off price
-    scaling are handled. With `start`, rebased to P/L earned since then."""
-    from ...core.equity import pl_curve
-    from ...core.spinoffs import BasisCut, restore_closes
-
-    if not snap.trades:
-        return []
-    assert snap.portfolio.id is not None
-    symbols = sorted({t.symbol for t in snap.trades})
-    first = min([t.trade_date for t in snap.trades] + [e.event_date for e in snap.cash_events])
-    closes = restore_closes(repos.market.closes(symbols, since=first - timedelta(days=7)),
-                            repos.spinoffs.list(snap.portfolio.id))
-    quotes = repos.market.get_quotes(symbols)
-    cuts = [BasisCut(lot.id, lot.symbol, on, per, n) for lot in snap.lots for on, per, n in lot.basis_cuts]
-    return pl_curve(snap.trades, snap.cash_events, closes, today, start=start,
-                    last_prices={s: q.last for s, q in quotes.items()}, basis_cuts=cuts)

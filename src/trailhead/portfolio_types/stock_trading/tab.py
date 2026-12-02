@@ -642,7 +642,7 @@ class PortfolioTab(QWidget):
                 steps = steps_to_record(steps, lot.current_stop, last)
             if not steps or steps[-1].stop != a.price:  # no price history: just today's raise
                 steps = [StopStep(self.ctx.today(), a.price, a.milestone)]  # type: ignore[arg-type]
-            add_ladder_stops(self.ctx.repos, self.pid, pv.symbol, a.lot_id, steps)  # type: ignore[arg-type]
+            add_ladder_stops(self.ctx.repos, self.snapshot.basis, pv.symbol, a.lot_id, steps)  # type: ignore[arg-type]
             new_stop = a.price
             n += 1
         if n:
@@ -675,7 +675,7 @@ class PortfolioTab(QWidget):
                        f"Each ladder raise is dated the day the price first reached its milestone. Stops you set "
                        f"by hand are kept.\n\n{body}{kept}", "Rebuild", danger=False):
             return 0
-        apply_stop_history(self.ctx.repos, self.pid, pv.symbol, plans)
+        apply_stop_history(self.ctx.repos, self.snapshot.basis, pv.symbol, plans)
         self.ctx.data_changed(self.pid)
         self.ctx.toast(f"{pv.symbol} stop history rebuilt", f"{sum(len(n) for _, _, n in plans)} ladder raises",
                        "success")
@@ -900,9 +900,9 @@ class PortfolioTab(QWidget):
             self.ctx.events.market_updated.emit()  # every tab / the dashboard shows the new sector
 
     def _spinoffs_of(self, pv) -> list:
-        end = pv.position.close_date
-        return [s for s in self.ctx.repos.spinoffs.list(self.pid) if s.parent == pv.symbol
-                and pv.position.open_date < s.ex_date and (end is None or s.ex_date <= end)]
+        if self.snapshot is None or self.snapshot.basis is None:
+            return []
+        return self.snapshot.basis.events_for(pv.symbol, pv.position.open_date, pv.position.close_date)[1]
 
     def record_spinoff(self, pv) -> None:
         from ...ui.dialogs.spinoff_dialog import SpinoffDialog

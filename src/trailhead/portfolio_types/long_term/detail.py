@@ -12,6 +12,7 @@ from PySide6.QtWidgets import QFrame, QGridLayout, QHBoxLayout, QLabel, QScrollA
 from ...context import AppContext
 from ...core.holdings import HoldingsSnapshot, HoldingView
 from ...core.metals import display_symbol
+from ...core.price_basis import View
 from ...ui import format as fmt
 from ...ui import theme
 from ...ui.charts.candle_chart import CandleChart, ChartLevels, TradeMarker
@@ -185,8 +186,6 @@ class HoldingDetailPane(QFrame):
         self.cards_scroll.setWidget(w)
 
     def _draw_chart(self) -> None:
-        from ...core.spinoffs import restore_bars
-
         h = self.h
         if h is None:
             return
@@ -200,8 +199,8 @@ class HoldingDetailPane(QFrame):
             self.loading.setText("Loading history…")
             sym = h.symbol
             self.ctx.market.fetch_history(sym, start, lambda res, s=sym: self._fetched(s, res))
-        spinoffs = self.ctx.repos.spinoffs.list(self.snap.portfolio.id) if self.snap is not None else []  # type: ignore[arg-type]
-        bars = restore_bars(bars, h.symbol, spinoffs)  # real prices, like the trades
+        if self.snap is not None and self.snap.basis is not None:
+            bars = self.snap.basis.bars(View.REAL, h.symbol, bars)  # actual prices, like the trades
         levels = ChartLevels(entry_label="Avg cost")
         if not h.is_closed:
             levels.entry = h.avg_cost

@@ -16,6 +16,8 @@ from .models import Side, StopChange, Trade
 from .money import ZERO, dsum, safe_div
 from .r_engine import Ladder, as_plan
 
+PRICE_Q = Decimal("0.0001")  # the precision prices are typed in
+
 
 class LedgerError(ValueError):
     """Trades that cannot be reconciled (sell without a lot, oversell, ...)."""
@@ -80,11 +82,24 @@ class Lot:
 
     @property
     def initial_stop(self) -> Decimal:
-        """In today's prices: scaled with the entry after a spin-off (see `scale_at`)."""
+        """In today's prices: scaled with the entry after a spin-off (see `scale_at`), to 0.0001."""
         assert self.buy.initial_stop is not None
         if not self.basis_cuts:
             return self.buy.initial_stop
-        return self.buy.initial_stop * self.scale
+        return (self.buy.initial_stop * self.scale).quantize(PRICE_Q)
+
+    @property
+    def stop_level(self) -> Decimal | None:
+        """The optional stop of a Long-term lot (None when not set), in today's prices like `initial_stop`."""
+        return None if self.buy.initial_stop is None else self.initial_stop
+
+    @property
+    def target(self) -> Decimal | None:
+        """The optional profit target (Long-term), in today's prices: scaled after a spin-off like the stop."""
+        t = self.buy.target_price
+        if t is None or not self.basis_cuts:
+            return t
+        return (t * self.scale).quantize(PRICE_Q)
 
     def r_at(self, d: date) -> Decimal:
         """R per share in day d's prices."""

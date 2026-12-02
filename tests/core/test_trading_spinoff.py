@@ -1,17 +1,20 @@
 """Spin-offs in a Stock Trading portfolio (FDX → FDXF): the parent lot's prices scale from the ex-date, the new
 company is its own lot, and dollars and total initial risk are unchanged."""
 
+from dataclasses import replace
 from datetime import date
 from decimal import Decimal as D
 
 import pytest
 
-from trailhead.core.models import Bar, Portfolio, Side, StopChange, StopReason, Trade
-from trailhead.core.spinoffs import Spinoff, scale_bars, scale_closes, scale_factor
+from trailhead.core.models import Bar, Dividend, Portfolio, Side, StopChange, StopReason, Trade
+from trailhead.core.price_basis import PriceBasis, View
+from trailhead.core.spinoffs import Spinoff
 from trailhead.data.db import connect
 from trailhead.data.repo import RepoError, Repos
+from trailhead.portfolio_types.price_basis import load_price_basis
 from trailhead.portfolio_types.spinoffs import record_trading_spinoff, undo_spinoff
-from trailhead.portfolio_types.stock_trading.service import load_snapshot, stop_as_stored
+from trailhead.portfolio_types.stock_trading.service import load_snapshot
 
 EX = date(2026, 6, 1)
 PCT = D("0.1942")
@@ -72,21 +75,44 @@ def test_stops_before_the_ex_date_scale_and_a_raised_stop_carries_to_the_child(s
     assert fdx.current_stop == D(372) * KEEP == fdx.entry  # still break-even
     fdxf = next(lot for lot in snap.lots if lot.symbol == "FDXF")
     assert fdxf.current_stop == fdxf.entry  # the child is at break-even too
-    # a stop typed today-prices for a day before the ex-date is stored in that day's prices
-    assert stop_as_stored(repos, p.id, "FDX", date(2026, 5, 29), D("299.7576")) == D(372)
-    assert stop_as_stored(repos, p.id, "FDX", EX, D(300)) == D(300)
+    # a stop typed in today's prices for a day before the ex-date is stored in that day's prices, and reads back
+    basis = load_price_basis(repos, p.id)
+    assert basis.price_to_store("FDX", date(2026, 5, 29), D("299.7576")) == D(372)
+    assert basis.price_to_store("FDX", EX, D(300)) == D(300)
+    stored = basis.price_to_store("FDX", date(2026, 5, 29), D("269.14"))
+    repos.stops.add(StopChange(None, fdx.id, date(2026, 5, 29), stored, StopReason.MANUAL))
+    again = next(lot for lot in load_snapshot(repos, p, TODAY).lots if lot.symbol == "FDX")
+    assert any(sc.stop == D("269.14") for sc in again.stops)
 
 
-def test_closes_and_bars_move_to_post_spinoff_prices():
+def test_closes_bars_and_dividends_in_each_view():
     s = Spinoff("FDX", "FDXF", EX, PCT, D("1.241"))
+    basis = PriceBasis.build(spinoffs=[s])
     yahoo = {"FDX": [(date(2026, 5, 29), D(300)), (EX, D(250))], "MSFT": [(EX, D(400))]}
-    out = scale_closes(yahoo, [s])
-    assert out["FDX"] == [(date(2026, 5, 29), D(300) * D("1.241") * KEEP), (EX, D(250))]
-    assert out["MSFT"] == yahoo["MSFT"]
-    (b0, b1) = scale_bars([Bar(date(2026, 5, 29), D(300), D(310), None, D(305)), Bar(EX, D(1), D(1), D(1), D(1))],
-                          "FDX", [s])
-    assert b0.high == D(310) * D("1.241") * KEEP and b0.low is None and b1.close == D(1)
-    assert scale_factor([s], "FDX", date(2026, 5, 29)) == KEEP and scale_factor([s], "FDX", EX) == 1
+    trading = basis.closes(View.TRADING, yahoo)
+    assert trading["FDX"] == [(date(2026, 5, 29), (D(300) * D("1.241") * KEEP).quantize(D("0.0001"))), (EX, D(250))]
+    assert trading["MSFT"] == yahoo["MSFT"]
+    assert basis.closes(View.REAL, {"FDX": {date(2026, 5, 29): D(300)}}) == {"FDX": {date(2026, 5, 29): D("372.3000")}}
+    (b0, b1) = basis.bars(View.TRADING, "FDX", [Bar(date(2026, 5, 29), D(300), D(310), None, D(305)),
+                                                Bar(EX, D(1), D(1), D(1), D(1))])
+    assert b0.high == (D(310) * D("1.241") * KEEP).quantize(D("0.0001")) and b0.low is None and b1.close == D(1)
+    assert basis.price_in_view(View.TRADING, "FDX", date(2026, 5, 27), D("412.39")) == D("332.3039")
+    assert basis.price_in_view(View.REAL, "FDX", date(2026, 5, 27), D("412.39")) == D("412.39")
+    (d,) = basis.dividends([Dividend("FDX", date(2026, 3, 9), D("1.1684"), "y")])
+    assert d.amount_per_share == D("1.4500")
+
+
+def test_long_term_stop_and_target_rescale_after_a_spinoff():
+    """A Long-term level set before a spin-off moves down with the price, so the spin-off doesn't trigger it."""
+    buy = Trade(1, 2, "FDX", Side.BUY, date(2024, 1, 2), D(100), D(250), initial_stop=D(220), target_price=D(400))
+    basis = PriceBasis.build([buy], spinoffs=[Spinoff("FDX", "FDXF", EX, PCT, D("1.241"))])
+    (lot,) = basis.lots()
+    assert lot.stop_level == (D(220) * KEEP).quantize(D("0.0001")) and lot.target == D(400) * KEEP
+    # a level set today (in today's prices) is stored in the buy's terms and reads back as set
+    stored = basis.price_to_store("FDX", buy.trade_date, D("200.00"))
+    again = PriceBasis.build([replace(buy, initial_stop=D(str(float(stored))))],
+                             spinoffs=[Spinoff("FDX", "FDXF", EX, PCT, D("1.241"))]).lots()[0]
+    assert again.stop_level == D("200.00")
 
 
 def test_undo_and_validation(setup):
