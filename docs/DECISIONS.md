@@ -256,7 +256,7 @@ Choices made where PLAN.md / DESIGN_SYSTEM.md were silent or ambiguous.
     and realized P/L for the period, next dividend) with an Allocation by type panel; a holdings table (type,
     shares, avg cost, last, market value, unrealized, dividends, total return $ / %, yield, YoC, income / yr,
     next div, stop, target, action; sector, cost basis, realized and days are optional columns). Sells are
-    split across lots FIFO automatically. No detail pane (candle chart) for now.
+    split across lots FIFO automatically. Detail pane since 2026-12-01 (see below).
   - **Dashboard:** open risk is "—" for this type; the sector allocation falls back to the investment type for
     ETFs and metals; attention lists stop / target hits, dividends to confirm (one line when there are 3 or
     more) and announced ex-dividend dates in the next 14 days.
@@ -382,7 +382,7 @@ Choices made where PLAN.md / DESIGN_SYSTEM.md were silent or ambiguous.
   scrolling, typing, a refresh or the window losing focus, and replaces the symbol cell's tooltip (the name is in
   its header). Bars come from local `price_history`; a symbol missing them gets one background fetch per session.
   Closed positions show the chart up to the close date with the entry line only. The Stock Trading card points to
-  the detail pane ("double-click for the full chart"); Long-term still has no detail pane.
+  the detail pane ("double-click for the full chart"); Long-term has one since 2026-12-01.
   Same day (user request): the peek's candles run to the right edge, with the stop / target / entry prices as tags
   on the price axis instead of labels on the lines; both candle charts draw a subtle magenta **18-day SMA**
   (new `sma` chart token, Trailhead only, so not mirrored to the house style); the peek loads a month more history
@@ -468,3 +468,12 @@ Choices made where PLAN.md / DESIGN_SYSTEM.md were silent or ambiguous.
   4:30 PM New York time (late enough for the close that triggers targets), so a timer can fire every 15 minutes in
   any time zone; `--no-refresh` uses stored prices. No desktop notifications from it. systemd user units in
   `packaging/systemd/`.
+
+- **Long-term detail pane (2026-12-01, user request).** Same place and gestures as Stock Trading: double-click a
+  holding (or Ctrl+J) opens a bottom splitter, remembered per tab; the row's arrow still expands its lots;
+  double-clicking the Sector cell edits it. Left: the candle chart (up to two years of bars, opening on the last ~6
+  months) with the average cost (a pinned edge tag when far away, e.g. BRK-B at 40.69), the optional stop / target,
+  BUY / SELL / DRIP / SPIN-OFF markers and dividend ex-dates; a spin-off parent's earlier bars are restored to real
+  prices like the trades (`core.spinoffs.restore_bars`). Right: a holding card (shares held since, stop / target
+  pills, avg cost, cost basis, value, unrealized, realized, dividends, total return, income, yield and yield on
+  cost, next dividend, the latest 8 open lots). No R ladder: Long-term has none.

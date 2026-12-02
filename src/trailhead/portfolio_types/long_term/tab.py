@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import base64
+import contextlib
 import csv
 from dataclasses import replace
 from decimal import Decimal
@@ -10,7 +11,7 @@ from pathlib import Path
 
 from PySide6.QtCore import QByteArray, QModelIndex, QPoint, Qt, QTimer
 from PySide6.QtGui import QAction, QGuiApplication
-from PySide6.QtWidgets import QComboBox, QHBoxLayout, QMenu, QStackedWidget, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QComboBox, QHBoxLayout, QMenu, QSplitter, QStackedWidget, QVBoxLayout, QWidget
 
 from ...context import AppContext
 from ...core.holdings import HoldingsSnapshot, HoldingView
@@ -142,7 +143,12 @@ class LongTermTab(QWidget):
         for w in (self.empty, self.no_match, self.view):
             self.table_stack.addWidget(w)
         pv.addWidget(self.table_stack, 1)
-        v.addWidget(panel, 1)
+        self.splitter = QSplitter(Qt.Orientation.Vertical)
+        self.splitter.setChildrenCollapsible(True)
+        self.splitter.addWidget(panel)
+        self._build_detail()
+        v.addWidget(self.splitter, 1)
+        self.view.selectionModel().currentRowChanged.connect(lambda cur, _prev: self._on_current_changed(cur))
         self._col_timer = QTimer(self)
         self._col_timer.setSingleShot(True)
         self._col_timer.setInterval(400)
@@ -179,6 +185,45 @@ class LongTermTab(QWidget):
         self.cash_chip.refresh(self.ctx.repos, self.pid, self.ctx.today())
 
     # ------------------------------------------------------------------ state
+    def _build_detail(self) -> None:
+        """Detail pane: candle chart + holding card (collapsible bottom splitter), as in Stock Trading."""
+        from .detail import HoldingDetailPane
+
+        self.detail = HoldingDetailPane(self.ctx)
+        self.detail.close_requested.connect(self.hide_detail)
+        self.splitter.addWidget(self.detail)
+        self.splitter.setStretchFactor(0, 3)
+        self.splitter.setStretchFactor(1, 2)
+        self.splitter.setSizes([560, 0])
+        self.splitter.splitterMoved.connect(lambda *_: self._save_ui())
+
+    def detail_open(self) -> bool:
+        sizes = self.splitter.sizes()
+        return len(sizes) > 1 and sizes[1] > 0
+
+    def hide_detail(self) -> None:
+        self.splitter.setSizes([sum(self.splitter.sizes()), 0])
+        self._save_ui()
+
+    def show_detail(self, index: QModelIndex | None = None) -> None:
+        if not self.detail_open():
+            total = sum(self.splitter.sizes())
+            self.splitter.setSizes([int(total * 0.52), int(total * 0.48)])
+            self._save_ui()
+        self._on_current_changed(index if index is not None else self.view.currentIndex())
+
+    def toggle_detail(self) -> None:
+        if self.detail_open():
+            self.hide_detail()
+        else:
+            self.show_detail()
+
+    def _on_current_changed(self, cur: QModelIndex) -> None:
+        if not self.detail_open():
+            return
+        node = cur.data(NODE_ROLE) if cur.isValid() else None
+        self.detail.show_holding(node.pv if node else None, self.snapshot)
+
     def _restore_ui_state(self) -> None:
         s = self.ctx.repos.settings
         self.view.set_density(s.get("ui.table_density") or "compact")
@@ -203,10 +248,14 @@ class LongTermTab(QWidget):
         if ui.get("filter"):
             self.filter.set_value(ui["filter"], emit=False)
             self.model.set_filter(ui["filter"])
+        if ui.get("splitter"):
+            with contextlib.suppress(ValueError, TypeError):
+                self.splitter.restoreState(QByteArray(base64.b64decode(ui["splitter"])))
 
     def _save_ui(self) -> None:
-        self.ctx.repos.settings.set(f"ui.tab.{self.pid}", {"period": self.period.currentData(),
-                                                           "filter": self.filter.value()})
+        self.ctx.repos.settings.set(f"ui.tab.{self.pid}", {
+            "period": self.period.currentData(), "filter": self.filter.value(),
+            "splitter": base64.b64encode(bytes(self.splitter.saveState().data())).decode()})
 
     def _save_columns(self) -> None:
         data = bytes(self.view.header().saveState().data())
@@ -243,6 +292,7 @@ class LongTermTab(QWidget):
             idx = self.model.position_index(current)
             if idx.isValid():
                 self.view.setCurrentIndex(idx)
+                self._on_current_changed(idx)  # the pane shows the reloaded numbers
         self.refresh_kpis()
         self._refresh_cash_chip()
 
@@ -300,8 +350,11 @@ class LongTermTab(QWidget):
                 and not node.pv.is_closed and not is_bullion(node.pv.symbol):
             self.change_symbol(node.pv.symbol)
             return
-        top = idx.siblingAtColumn(0)
-        self.view.setExpanded(top, not self.view.isExpanded(top))
+        # double-click the sector cell to edit it, as in Stock Trading
+        if COLUMNS[idx.column()].key == "sector" and not is_bullion(node.pv.symbol):
+            self.edit_sector(node.pv.symbol)
+            return
+        self.show_detail(idx.siblingAtColumn(0))  # chart + card; the row's arrow expands its lots
 
     def _on_action_clicked(self, key: str, index: QModelIndex) -> None:
         node = index.data(NODE_ROLE)
@@ -450,9 +503,6 @@ class LongTermTab(QWidget):
         self.ctx.toast("Dividend deleted", desc, "info")
 
     def open_cash(self) -> None:  # no cash ledger in this portfolio type
-        return
-
-    def toggle_detail(self) -> None:  # no detail pane in this portfolio type
         return
 
     def override_price(self, symbol: str | None = None) -> None:

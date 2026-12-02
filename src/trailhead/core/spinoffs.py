@@ -102,16 +102,28 @@ def scale_closes(closes: Mapping[str, Sequence[tuple[date, Decimal | None]]], sp
     return out
 
 
-def scale_bars(bars: Sequence, symbol: str, spinoffs: Sequence[Spinoff]) -> list:
-    """Stock Trading chart: the parent's earlier daily bars in its post-spin-off prices."""
+def _scale_bars(bars: Sequence, symbol: str, spinoffs: Sequence[Spinoff], factor) -> list:
     out = list(bars)
     for s in spinoffs:
         if s.parent != symbol:
             continue
-        f = _pre_factor(s)
+        f = factor(s)
+        if f == ONE:
+            continue
         out = [replace(b, **{k: (getattr(b, k) * f if getattr(b, k) is not None else None)
                              for k in ("open", "high", "low", "close")}) if b.date < s.ex_date else b for b in out]
     return out
+
+
+def scale_bars(bars: Sequence, symbol: str, spinoffs: Sequence[Spinoff]) -> list:
+    """Stock Trading chart: the parent's earlier daily bars in its post-spin-off prices."""
+    return _scale_bars(bars, symbol, spinoffs, _pre_factor)
+
+
+def restore_bars(bars: Sequence, symbol: str, spinoffs: Sequence[Spinoff]) -> list:
+    """Long-term chart: undo the provider's spin-off adjustment of the parent's earlier bars (real prices, like
+    `restore_closes`)."""
+    return _scale_bars(bars, symbol, spinoffs, lambda s: s.price_factor or ONE)
 
 
 def restore_dividends(divs: Iterable[Dividend], spinoffs: Sequence[Spinoff]) -> list[Dividend]:
@@ -138,5 +150,5 @@ def restore_closes(closes: Mapping[str, Mapping[date, Decimal]], spinoffs: Seque
     return out
 
 
-__all__ = ["ZERO", "BasisCut", "Spinoff", "basis_cuts", "default_cost_pct", "restore_closes", "restore_dividends",
-           "scale_bars", "scale_closes", "scale_factor"]
+__all__ = ["ZERO", "BasisCut", "Spinoff", "basis_cuts", "default_cost_pct", "restore_bars", "restore_closes",
+           "restore_dividends", "scale_bars", "scale_closes", "scale_factor"]

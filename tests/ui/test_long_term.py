@@ -385,3 +385,40 @@ def test_bullion_in_ounces(ctx, window):
     # editing the buy keeps bullion mode
     ed = HoldingTradeDialog(ctx, p, tab.snapshot, trade=t, parent=tab)
     assert ed.is_bullion() and not ed.kind.isEnabled()
+
+
+def test_detail_pane_chart_and_card(ctx, window):
+    from datetime import timedelta
+
+    from PySide6.QtWidgets import QLabel
+
+    from trailhead.core.models import Bar
+
+    p, tab = _portfolio(ctx, window)
+    _buy(ctx, p, tab, "KO", 100, "60", "Equity", stop="55", target="90")
+    today = ctx.today()
+    bars, d = [], today - timedelta(days=400)
+    while d <= today:
+        if d.weekday() < 5:
+            bars.append(Bar(d, D(64), D(66), D(63), D(65), 1000))
+        d += timedelta(days=1)
+    ctx.repos.market.upsert_bars("KO", bars)
+    ctx.data_changed(p.id)
+    assert tab.splitter.sizes()[1] == 0  # closed until asked for
+
+    idx = tab.model.index(0, COL_INDEX["symbol"])
+    tab.view.setCurrentIndex(idx)
+    tab._on_position_activated(idx)  # double-click opens it, as in Stock Trading
+    assert tab.splitter.sizes()[1] > 0
+    pane = tab.detail
+    assert pane.title.text() == "KO" and pane.h is not None and pane.h.symbol == "KO"
+    assert pane.chart.bars and pane.chart.bars[-1].date <= today
+    texts = [w.text() for w in pane.cards_scroll.widget().findChildren(QLabel)]
+    assert "Avg cost" in texts and "60.00" in texts and "Total return" in texts
+    assert "OPEN LOTS · 1" in texts
+    assert ctx.repos.settings.get(f"ui.tab.{p.id}")["splitter"]  # remembered like Stock Trading's
+
+    tab.toggle_detail()  # Ctrl+J
+    assert tab.splitter.sizes()[1] == 0
+    tab.toggle_detail()
+    assert tab.splitter.sizes()[1] > 0 and pane.title.text() == "KO"

@@ -174,11 +174,11 @@ class CandleChart(QWidget):
         v = QVBoxLayout(self)
         v.setContentsMargins(0, 0, 0, 0)
         v.setSpacing(tokens.SPACE[1])
-        self.readout = QLabel(" ")
+        self.readout = QLabel(" ", self)  # parented first: setVisible on a parentless label flashes a window
         self.readout.setFont(theme.font("num"))
         self.readout.setProperty("role", "muted")
-        self.readout.setVisible(not compact)
         v.addWidget(self.readout)
+        self.readout.setVisible(not compact)
         self.glw = pg.GraphicsLayoutWidget()
         self.glw.setBackground(background or theme.palette().surface)
         self.glw.ci.setContentsMargins(0, 0, 0, 0)
