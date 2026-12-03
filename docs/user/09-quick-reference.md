@@ -70,7 +70,7 @@ Some items only appear when they apply, for example Undo spin-off after a spin-o
 | | Keep newest | 30 | Backups kept before the oldest are deleted |
 | Market data | Provider | Yahoo Finance | Or Manual prices only (offline) |
 | | Refresh prices on startup | On | Fetch prices when Trailhead opens |
-| | Auto refresh | Off | Every 5, 15, 30 or 60 minutes, weekdays 9:30–16:00 New York time |
+| | Auto refresh | Off | Every 5, 15 or 30 minutes, or every hour, weekdays 9:30–16:00 New York time |
 | Alerts | Near stop % | 2 | How close to the stop counts as near |
 | | Earnings within days | 7 | How early to warn about earnings |
 | | Open risk warn % | 6 | Open risk above this share of value is flagged |
