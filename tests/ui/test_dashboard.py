@@ -106,3 +106,26 @@ def test_more_than_three_portfolios_fold_into_other(ctx, window):
     names = [x.name for x in dash.chart.series]
     assert names == ["All portfolios", "P0", "P1", "Other (3)"]
     assert dash.chart.series[-1].points[-1][1] == D(3)  # three portfolios' +1 each
+
+
+def test_narrow_name_column_elides_and_the_tooltip_has_the_full_text(ctx, window):
+    """A narrow window squeezes the Portfolio column: the name and subtitle end in "…" instead of being cut off
+    mid-letter, and the tooltip still has them in full."""
+    from PySide6.QtGui import QFontMetrics
+
+    from trailhead.ui import theme
+    from trailhead.ui.dashboard import SUB_ROLE
+
+    p, _q = _two_portfolios(ctx)
+    window.show_page("dashboard")
+    table = window.dashboard.table
+    row = next(r for r in range(table.rowCount()) if table.item(r, C_NAME).data(PID_ROLE) == p.id)
+    index = table.model().index(row, C_NAME)
+    full_name, full_sub = index.data(), index.data(SUB_ROLE)
+    name, sub = table.delegate.name_lines(index, 30)
+    assert name.endswith("…") and sub.endswith("…")
+    assert QFontMetrics(theme.font("body_strong")).horizontalAdvance(name) <= 30
+    assert QFontMetrics(theme.font("caption")).horizontalAdvance(sub) <= 30
+    assert table.delegate.name_lines(index, 1000) == (full_name, full_sub)  # room enough: unchanged
+    tip = table.item(row, C_NAME).toolTip()
+    assert full_name in tip and full_sub in tip

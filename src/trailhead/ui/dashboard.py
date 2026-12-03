@@ -249,6 +249,16 @@ class _RowDelegate(QStyledItemDelegate):
             qp.drawText(inner, Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignRight, index.data() or "")
         qp.restore()
 
+    @staticmethod
+    def name_lines(index: QModelIndex, width: float) -> tuple[str, str]:
+        """The name and subtitle as they fit in `width` px: cut short with "…" in a narrow window rather than
+        clipped mid-letter (the item's tooltip has them in full)."""
+        w = max(0, int(width))
+        name = QFontMetrics(theme.font("body_strong")).elidedText(index.data() or "", Qt.TextElideMode.ElideRight, w)
+        sub = QFontMetrics(theme.font("caption")).elidedText(index.data(SUB_ROLE) or "", Qt.TextElideMode.ElideRight,
+                                                             w)
+        return name, sub
+
     def _paint_name(self, qp: QPainter, r: QRectF, index: QModelIndex, is_total: bool) -> None:
         p = theme.palette()
         icon = index.data(ICON_ROLE)
@@ -256,18 +266,16 @@ class _RowDelegate(QStyledItemDelegate):
         if icon:
             qp.drawPixmap(int(x), int(r.center().y() - 8), theme.pixmap(icon, p.accent, 16))
             x += 16 + tokens.SPACE[2]
-        sub = index.data(SUB_ROLE) or ""
+        name, sub = self.name_lines(index, r.right() - x)
         qp.setPen(QColor(p.text))
         qp.setFont(theme.font("body_strong"))
         if sub:
-            qp.drawText(QRectF(x, r.top() + 4, r.right() - x, 20), Qt.AlignmentFlag.AlignVCenter,
-                        index.data() or "")
+            qp.drawText(QRectF(x, r.top() + 4, r.right() - x, 20), Qt.AlignmentFlag.AlignVCenter, name)
             qp.setPen(QColor(p.text_muted))
             qp.setFont(theme.font("caption"))
             qp.drawText(QRectF(x, r.top() + 22, r.right() - x, 16), Qt.AlignmentFlag.AlignVCenter, sub)
         else:
-            qp.drawText(QRectF(x, r.top(), r.right() - x, r.height()), Qt.AlignmentFlag.AlignVCenter,
-                        index.data() or "")
+            qp.drawText(QRectF(x, r.top(), r.right() - x, r.height()), Qt.AlignmentFlag.AlignVCenter, name)
 
     def _paint_spark(self, qp: QPainter, r: QRectF, values: list[float]) -> None:
         if len(values) < 2:
@@ -361,7 +369,8 @@ class PortfolioTable(QTableWidget):
             name.setData(PID_ROLE, pf.id)
             name.setData(SUB_ROLE, row.subtitle)
             name.setData(ICON_ROLE, registry.get(pf.type).icon)
-            name.setToolTip("Double-click or press Enter to open")
+            name.setToolTip(f"{pf.name} · {row.subtitle}\nDouble-click or press Enter to open" if row.subtitle else
+                            f"{pf.name}\nDouble-click or press Enter to open")
             self._fill_numbers(i, row.value, agg.share(row, total.value), row.day_change, row.period_pl,
                                row.unrealized_pl, row.income, row.open_risk, row.open_risk_pct, row.open_risk_warn,
                                cell)
