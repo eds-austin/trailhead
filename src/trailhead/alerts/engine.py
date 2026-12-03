@@ -38,7 +38,7 @@ ALERT_CATEGORIES: dict[str, str] = {
     "STOP_HIT": "Stop hit",
     "NEAR_STOP": "Near stop",
     "TARGET_SELL": "Target: sale suggested",
-    "TARGET_STOP": "Target: raise stop only",
+    "TARGET_STOP": "Target: move stop only",
     "EARNINGS_SOON": "Earnings soon",
 }
 

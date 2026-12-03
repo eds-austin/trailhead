@@ -23,6 +23,7 @@ from trailhead.core.models import (
     CashLink,
     CashTxn,
     CashTxnKind,
+    Direction,
     Dividend,
     Instrument,
     Portfolio,
@@ -116,6 +117,11 @@ def main(out: Path) -> None:
         return r.trades.add(Trade(None, sw.id, sym, Side.BUY, d, D(n), D(str(px)), initial_stop=D(str(stop)),
                                   strategy=strat, timeframe=tf, exit_plan=plan))
 
+    def short(sym, d, n, px, stop, strat="Breakout", tf="Weekly/Daily", plan="1-3-6"):
+        """A short sale: the stop is above the price; `sell` on its lot records a cover."""
+        return r.trades.add(Trade(None, sw.id, sym, Side.BUY, d, D(n), D(str(px)), initial_stop=D(str(stop)),
+                                  strategy=strat, timeframe=tf, exit_plan=plan, direction=Direction.SHORT))
+
     def sell(b, d, n, px, stop_out=False):
         r.trades.add(Trade(None, sw.id, b.symbol, Side.SELL, d, D(n), D(str(px)), lot_id=b.id,
                            exit_reason="STOP" if stop_out else None))
@@ -139,6 +145,19 @@ def main(out: Path) -> None:
     buy("AXON", date(2026, 10, 6), 24, 610, 580)
     an = buy("ANET", date(2026, 9, 21), 160, 104, 98, "Breakout", "Monthly/Weekly")
     sell(an, date(2026, 10, 29), 40, 112.20)
+
+    # shorts: one open (¼ covered at 1R, stop lowered to −0.5R), one closed
+    m["INTC"] = market(r, "INTC", "Intel Corporation", "Technology",
+                       [(START, 22), (date(2026, 10, 13), 24.0), (date(2026, 11, 6), 22.45), (TODAY, 21.55)], -0.006)
+    it = short("INTC", date(2026, 10, 13), 400, 24.00, 25.50, "Breakout", "Weekly/Daily")
+    sell(it, date(2026, 11, 6), 100, 22.45)
+    r.stops.add(StopChange(None, it.id, date(2026, 11, 6), D("24.75"), StopReason.LADDER_CONFIRMED))
+    m["NKE"] = market(r, "NKE", "NIKE, Inc.", "Consumer Cyclical",
+                      [(START, 84), (date(2026, 4, 20), 80.0), (date(2026, 5, 5), 75.9), (date(2026, 6, 2), 72.1),
+                       (TODAY, 70)])
+    nk = short("NKE", date(2026, 4, 20), 248, 80.00, 84.00, "Reversion", "Weekly/Daily")
+    sell(nk, date(2026, 5, 5), 62, 75.90)
+    sell(nk, date(2026, 6, 2), 186, 72.10)
 
     # more closed trades, so the statistics and the Performance view have something to compare
     closed = [  # symbol, name, sector, strategy, time frame, plan, (buy date, price, stop, shares), sales

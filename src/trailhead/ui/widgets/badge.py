@@ -1,4 +1,4 @@
-"""Status badges (OPEN, CLOSED, STOP HIT, ACTION…, EARNINGS, M, STALE). Painted + widget."""
+"""Status badges (OPEN, CLOSED, STOP HIT, ACTION…, EARNINGS, M, STALE, SHORT). Painted + widget."""
 
 from __future__ import annotations
 
@@ -26,6 +26,7 @@ KINDS = {
     "info": ("info", False),
     "target": ("target", False),
     "stop": ("stop", False),
+    "short": ("info", False),  # a short position, next to its symbol
 }
 
 

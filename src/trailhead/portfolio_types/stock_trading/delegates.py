@@ -59,6 +59,10 @@ class PositionsDelegate(QStyledItemDelegate):
             painter.setFont(self._strong)
             painter.setPen(tone_color(None))
             painter.drawText(rect, int(align), cell.text)
+            if cell.badge:  # SHORT after the ticker
+                x = rect.left() + QFontMetrics(self._strong).horizontalAdvance(cell.text) + tokens.SPACE[2]
+                paint_badge(painter, QRectF(x, rect.top(), rect.right() - x, rect.height()), cell.badge.upper(),
+                            cell.badge)
         elif k == "status":
             paint_badge(painter, rect, cell.text, cell.badge or "open")
         elif k == "pill":

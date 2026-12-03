@@ -525,3 +525,23 @@ Choices made where PLAN.md / DESIGN_SYSTEM.md were silent or ambiguous.
     is info and a target alert is a warning.
   - Dividends and split reviews of positions sold since still show until answered (they did on the Dashboard only).
   - In manual-price mode there is no "No price" item. Ex-dividend watch items stay Long-term only.
+
+- **Short selling (2026-12-02/03, Stock Trading only).** A short lot is a BUY row with direction SHORT; its SELL rows
+  are the covers (migration 010). Every R, P/L and ladder formula carries the direction d = ±1, so the stop sits above
+  the entry, targets go down, the "high-water mark" is the lowest close and a ladder stop is lowered. Value nets shorts
+  against longs; Deployed, open risk, % port. and allocation count a short as positive. Dividends while short are
+  proposed as owed, linked cash is credited by the short sale and debited by the cover, borrow fees and margin
+  interest are ignored (like commissions), and a spin-off on a short is refused. A portfolio holds a symbol long or
+  short, never both at once. On screen:
+  - The trade dialog has four sides, as a broker's ticket does: BUY, SELL, SHORT, COVER (keys B, S, H, C). SELL lists
+    long lots only and COVER short lots only; a prefilled BUY or SELL for a symbol held short becomes SHORT or COVER,
+    and a BUY of a symbol held short shows a blocking strip.
+  - Rows say ▼ SHORT #n and ▲ COVER #n (the arrow is the direction of the trade, as for BUY and SELL), and the
+    position's symbol carries a SHORT badge (info colour: a short is not good or bad). Mkt value is negative.
+  - Day % stays the stock's own move, as a quote shows it; on a short its tooltip says whether that is a gain or a
+    loss. The Dashboard's Today list colours the amount by its own sign.
+  - Ladder cards, stop dialogs, the stop-out dialog, the context menu and toasts say cover / lower stop; the chart
+    draws a short sale as a sale (▼ above the bar) and a cover as a buy.
+  - Performance has a fifth Group by option, Direction. To keep the toolbar from overflowing at 1280 px the switch
+    says "Strategy × TF" (the table heading keeps the full name) and the R range legend is left out when there is no
+    room even for its symbols.

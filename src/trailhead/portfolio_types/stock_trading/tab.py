@@ -70,6 +70,9 @@ def peek_info(index: QModelIndex) -> PeekInfo | None:
                     closed_on=pv.position.close_date if pv.is_closed else None)
 
 
+SWITCH_LABELS = {"strategy_timeframe": "Strategy × TF"}  # Group by switch labels that differ from GROUP_KEYS
+
+
 class PortfolioTab(QWidget):
     def __init__(self, ctx: AppContext, portfolio: Portfolio, parent=None):
         super().__init__(parent)
@@ -145,7 +148,8 @@ class PortfolioTab(QWidget):
         bar.addSpacing(tokens.SPACE[1])
         self.group_label = label("Group by", role="muted")
         bar.addWidget(self.group_label)
-        self.group_by = Segmented([(k, v) for k, v in GROUP_KEYS.items()])
+        # "TF" as in the Strategy / TF column: the full name is the table's heading
+        self.group_by = Segmented([(k, SWITCH_LABELS.get(k, v)) for k, v in GROUP_KEYS.items()])
         self.group_by.changed.connect(lambda _k: self._on_group_by())
         bar.addWidget(self.group_by)
         self.filter = Segmented([("open", "Open"), ("closed", "Closed"), ("all", "All")])
@@ -633,7 +637,7 @@ class PortfolioTab(QWidget):
         if plans:
             self.ctx.data_changed(self.pid)
             n = len(plans)
-            self.ctx.toast(f"{pv.symbol} stop raised → {fmt.price(plans[-1].stop)}",
+            self.ctx.toast(f"{pv.symbol} stop {'lowered' if pv.is_short else 'raised'} → {fmt.price(plans[-1].stop)}",
                            f"Confirmed on {n} lot{'s' if n > 1 else ''}", "success")
         return len(plans)
 
@@ -644,7 +648,8 @@ class PortfolioTab(QWidget):
 
         hist = stop_history(pv, self.ctx.today(), lot_id)
         kept = "".join(f"\n\nLot #{lot.no} keeps its stop of {fmt.price(lot.current_stop)}: the ladder only reaches "
-                       "a lower stop on closing prices, and a stop is never lowered." for lot in hist.held)
+                       f"a {'higher' if lot.is_short else 'lower'} stop on closing prices, and a stop is never "
+                       f"{'raised on a short' if lot.is_short else 'lowered'}." for lot in hist.held)
         if not hist.plans:
             info(self, "Stop history", (f"{pv.symbol}'s stop history already follows the ladder." if not hist.held
                                         else f"{pv.symbol}'s stop history was left as it is.") + kept)
@@ -703,7 +708,7 @@ class PortfolioTab(QWidget):
                     if idx.isValid():
                         self.view.setCurrentIndex(idx)
                         self.view.scrollTo(idx)
-            verb = "Bought" if t.side == Side.BUY else "Sold"
+            verb = {"BUY": "Bought", "SELL": "Sold", "SHORT": "Shorted", "COVER": "Covered"}[t.label]
             n = sum((x.shares for x in trades), Decimal(0))
             self.ctx.toast(f"{verb} {n:,} {t.symbol}", f"Saved {len(trades)} trade{'s' if len(trades) > 1 else ''}",
                            "success")
@@ -734,10 +739,12 @@ class PortfolioTab(QWidget):
         if t.side == Side.BUY and self.snapshot is not None:
             lot = next((lot for lot in self.snapshot.lots if lot.id == t.id), None)
             if lot is not None and lot.sells:
-                info(self.window(), "Cannot delete BUY",
-                     f"{t.symbol} BUY #{lot.no} has {len(lot.sells)} sell(s). Delete the SELL trades first.")
+                close = "cover" if t.is_short else "sell"
+                info(self.window(), f"Cannot delete {t.label}",
+                     f"{t.symbol} {t.label} #{lot.no} has {len(lot.sells)} {close}(s). Delete the {close.upper()} "
+                     "trades first.")
                 return
-        desc = f"{t.side.value} {t.shares:,} {t.symbol} @ {t.price} on {t.trade_date.isoformat()}"
+        desc = f"{t.label} {t.shares:,} {t.symbol} @ {t.price} on {t.trade_date.isoformat()}"
         if not confirm(self.window(), "Delete trade", f"Delete this trade?\n\n{desc}"):
             return
         try:
@@ -845,9 +852,11 @@ class PortfolioTab(QWidget):
                 lot_id = node.stop.lot_id
             elif a is not None and a.lot_id is not None and a.shares:
                 lot_id, shares = a.lot_id, a.shares
-            m.addAction("Record sell…", lambda: self.record_sell(lot_id, shares, pv.symbol))
+            m.addAction("Record cover…" if pv.is_short else "Record sell…",
+                        lambda: self.record_sell(lot_id, shares, pv.symbol))
             m.addAction("Set stop…", lambda: self.set_stop(pv, lot_id))
-            m.addAction("Add-on buy…", lambda: self.new_entry({"side": "BUY", "symbol": pv.symbol}))
+            m.addAction("Add to short…" if pv.is_short else "Add-on buy…",
+                        lambda: self.new_entry({"side": "BUY", "symbol": pv.symbol}))
         hist_lot = node.trade.id if node.kind == "trade" and node.trade.side == Side.BUY else (
             node.stop.lot_id if node.kind == "stop" else None)
         m.addAction("Rebuild stop history from ladder…", lambda: self.rebuild_stop_history(pv, hist_lot))

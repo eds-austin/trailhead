@@ -56,8 +56,10 @@ class StopDialog(AppDialog):
         lv = self._lot_view()
         if lv is None:
             return
-        self.stop.set_value(max(lv.state.ladder_stop, lv.lot.current_stop))
-        self.hint.setText(f"Initial stop {fmt.price(lv.lot.initial_stop)} · current {fmt.price(lv.lot.current_stop)}"
+        # the tighter of the two: the higher for a long, the lower for a short
+        self.stop.set_value(max(lv.state.ladder_stop, lv.lot.current_stop, key=lambda x: lv.lot.direction * x))
+        self.hint.setText(("Short: the stop is above the price. " if lv.lot.is_short else "")
+                          + f"Initial stop {fmt.price(lv.lot.initial_stop)} · current {fmt.price(lv.lot.current_stop)}"
                           f" · ladder {fmt.price(lv.state.ladder_stop)} ({lv.state.reached.name})")
 
     def submit(self) -> bool:

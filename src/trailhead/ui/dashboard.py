@@ -716,7 +716,9 @@ class DashboardPage(QWidget):
             pct = _num(f"{_arrow(h.day_pct)}{fmt.signed_pct(h.day_pct, 2)}", tone)
             pct.setAlignment(Qt.AlignmentFlag.AlignRight)
             self.moves.addWidget(pct, i, 2)
-            amt = _num(fmt.signed_money(h.day_change) if h.day_change is not None else fmt.DASH, tone)
+            # the amount is the holding's P/L: a short gains when the price falls, so it takes its own tone
+            amt = _num(fmt.signed_money(h.day_change) if h.day_change is not None else fmt.DASH,
+                       _tone(h.day_change))
             amt.setAlignment(Qt.AlignmentFlag.AlignRight)
             self.moves.addWidget(amt, i, 3)
         self.moves.setColumnStretch(1, 1)

@@ -35,6 +35,7 @@ class LadderCard(QFrame):
         self.setProperty("role", "ladder-card")
         p = theme.palette()
         lot, st = lv.lot, lv.state
+        verb = "cover" if lot.is_short else "sell"
         v = QVBoxLayout(self)
         v.setContentsMargins(tokens.SPACE[3], tokens.SPACE[3], tokens.SPACE[3], tokens.SPACE[3])
         v.setSpacing(tokens.SPACE[1] + 2)
@@ -42,11 +43,12 @@ class LadderCard(QFrame):
         t = QLabel(f"Lot #{lot.no}")
         t.setFont(theme.font("body_strong"))
         head.addWidget(t)
-        head.addWidget(label(f"{fmt.short_date(lot.entry_date)} · {fmt.shares(lv.remaining)}/{fmt.shares(lot.shares)}"
-                             f" sh @ {fmt.price(lot.entry)}", role="muted", font_token="num"))
         head.addStretch(1)
         head.addWidget(label(f"{lot.exit_plan} · R {fmt.price(lot.r)}", role="muted", font_token="num"))
         v.addLayout(head)
+        # on a line of its own: beside the lot number it made the card wider than the pane, clipping its right side
+        v.addWidget(label(f"{fmt.short_date(lot.entry_date)} · {fmt.shares(lv.remaining)}/{fmt.shares(lot.shares)}"
+                          f" sh @ {fmt.price(lot.entry)}", role="muted", font_token="num"))
 
         pills = QHBoxLayout()
         pills.setSpacing(tokens.SPACE[2])
@@ -54,6 +56,8 @@ class LadderCard(QFrame):
         stop_state = "hit" if lv.stop_hit else "near" if near else "normal"
         pills.addWidget(LevelPill("stop", fmt.price(lot.current_stop), "current", stop_state))
         pills.addWidget(LevelPill("target", fmt.price(st.next_target), f"{st.next_r}R"))
+        if lot.is_short:  # the header row has no room to spare
+            pills.addWidget(Badge("Short", "short"))
         pills.addStretch(1)
         if lv.current_r is not None:
             r_lab = label(fmt.r_mult(lv.current_r), font_token="num",
@@ -82,13 +86,14 @@ class LadderCard(QFrame):
             row.addStretch(1)
             parts = []
             if m.tranche:
-                parts.append(f"sell {fmt.shares(lad.tranche_sizes()[m.tranche - 1])}")
+                parts.append(f"{verb} {fmt.shares(lad.tranche_sizes()[m.tranche - 1])}")
             parts.append(f"→ {fmt.price(cents(lad.stop_for(m)))}")
             row.addWidget(label(" · ".join(parts), role="muted" if reached or is_next else "faint",
                                 font_token="caption"))
             v.addLayout(row)
 
-        sold = label(f"Sold {fmt.shares(st.actual_sold)} of {fmt.shares(st.expected_sold)} expected at "
+        sold = label(f"{'Covered' if lot.is_short else 'Sold'} {fmt.shares(st.actual_sold)} of "
+                     f"{fmt.shares(st.expected_sold)} expected at "
                      f"{st.reached.name} · ladder stop {fmt.price(cents(st.ladder_stop))}", role="muted")
         sold.setFont(theme.font("caption"))
         sold.setWordWrap(True)
@@ -108,7 +113,8 @@ class LadderCard(QFrame):
                 b.clicked.connect(lambda: self.confirm.emit(lot.id))
                 row.addWidget(b)
             if ActionKind.SELL_TRANCHE in acts or ActionKind.STOP_HIT in acts:
-                b = button("Record stop-out" if ActionKind.STOP_HIT in acts else "Record sell", size="small")
+                b = button("Record stop-out" if ActionKind.STOP_HIT in acts else f"Record {verb}",
+                           size="small")
                 b.clicked.connect(lambda: self.record_sell.emit(lot.id))
                 row.addWidget(b)
             v.addLayout(row)
@@ -164,7 +170,7 @@ class DetailPane(QFrame):
             return
         name = pv.market.name or ""
         self.title.setText(pv.symbol)
-        self.subtitle.setText(" · ".join(x for x in (name, pv.market.sector) if x))
+        self.subtitle.setText(" · ".join(x for x in ("Short" if pv.is_short else None, name, pv.market.sector) if x))
         self._draw_chart()
         self._set_cards([LadderCard(lv, [i for i in self.attention if i.lot_id == lv.lot.id])
                          for lv in pv.open_views])
@@ -220,7 +226,9 @@ class DetailPane(QFrame):
         def at(t) -> Decimal:  # a trade's price as the trading-view chart shows that day
             return basis.price_in_view(View.TRADING, pv.symbol, t.trade_date, t.price) if basis else t.price
 
-        markers = [TradeMarker(t.trade_date, t.side.value, at(t), f"{t.side.value} {t.shares}@{t.price}")
+        # a short sale is drawn as a sale (▼ above the bar), a cover as a buy (▲ below it)
+        markers = [TradeMarker(t.trade_date, "BUY" if t.is_buy != t.is_short else "SELL", at(t),
+                               f"{t.label} {t.shares}@{t.price}")
                    for t in pv.position.trades]
         divs = [d.ex_date for d in self.ctx.repos.market.dividends([pv.symbol], start)]
         self.chart.set_data(pv.symbol, bars, levels, markers,

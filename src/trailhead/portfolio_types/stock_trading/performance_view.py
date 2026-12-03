@@ -237,7 +237,8 @@ def paint_error_bar(qp: QPainter, xe: float, y: float, x0: float | None, x1: flo
 
 class RangeLegend(QWidget):
     """Key for the R range column, shown in the toolbar while the Performance table is. When the toolbar is short of
-    room it gives way before the switches beside it: shorter labels, then the symbols alone (the tooltip explains)."""
+    room it gives way before the switches beside it: shorter labels, then the symbols alone (the tooltip explains),
+    then nothing at all."""
 
     ITEMS = [("trades", "One closed trade's R"), ("bar", "Expectancy and its ≈95% range")]
     SHORT = [("trades", "Trade R"), ("bar", "Expectancy ±95%")]
@@ -261,7 +262,7 @@ class RangeLegend(QWidget):
         return QSize(self._width(self.ITEMS), 20)
 
     def minimumSizeHint(self) -> QSize:  # noqa: N802
-        return QSize(self._width(None), 20)
+        return QSize(0, 20)  # with no room even for the symbols, the legend is left out (see paintEvent)
 
     def _labels(self) -> list[tuple[str, str]]:
         """The longest labels that fit the width the toolbar gives the legend."""
@@ -278,6 +279,9 @@ class RangeLegend(QWidget):
         qp.setFont(theme.font("caption"))
         fm = QFontMetrics(qp.font())
         x, y = 1.0, self.height() / 2
+        if self.width() < self._width(None):
+            qp.end()
+            return
         for key, text in self._labels():
             gw = self._glyph_w[key]
             if key == "trades":

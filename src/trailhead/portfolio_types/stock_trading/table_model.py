@@ -42,13 +42,13 @@ COLUMNS: list[Column] = [
     Column("day_pct", "Day %", "r", 70),
     Column("mkt_value", "Mkt value", "r", 104),
     Column("pct_port", "% port.", "r", 66),
-    Column("stop", "Stop", "r", 142, tooltip="Current stop (highest among open lots) and % distance from last"),
-    Column("target", "Next target", "r", 176, tooltip="Next milestone target (lowest among open lots) and % distance"),
+    Column("stop", "Stop", "r", 142, tooltip="Current stop (the nearest exit of the open lots), % from last"),
+    Column("target", "Next target", "r", 176, tooltip="Next milestone target (the nearest of the open lots), % away"),
     Column("r_now", "R now", "r", 72, tooltip="Unrealized R of open lots"),
     Column("unreal", "Unreal. P/L", "r", 104),
     Column("real", "Real. P/L", "r", 100),
     Column("total", "Total P/L", "r", 104, tooltip="Unrealized + realized + dividends"),
-    Column("open_risk", "Open risk", "r", 92, tooltip="Σ remaining × (last − current stop)"),
+    Column("open_risk", "Open risk", "r", 92, tooltip="Σ remaining × distance from last to the current stop"),
     Column("earnings", "Earnings", "l", 128),
     Column("div_yield", "Div yield", "r", 74, visible=False),
     Column("days", "Days", "r", 56),
@@ -379,7 +379,7 @@ class PositionsTreeModel(QAbstractItemModel):
     def _cell(self, pv: PositionView, key: str) -> Cell:
         closed = pv.is_closed
         if key == "symbol":
-            return Cell(pv.symbol, "symbol")
+            return Cell(pv.symbol, "symbol", badge="short" if pv.is_short else None)
         if key == "sector":
             return Cell(pv.market.sector or fmt.DASH, "muted")
         if key == "status":
@@ -419,9 +419,9 @@ class PositionsTreeModel(QAbstractItemModel):
             if closed or pv.next_target is None:
                 return Cell(fmt.DASH, "num", "faint")
             pct, _r = pv.target_distance
-            if pv.target_pending:  # above the target intraday: say so in words as well as the solid fill
-                return Cell(fmt.price(pv.next_target), "pill", sub=f"{fmt.pct(-pct)} above" if pct is not None
-                            else "", state="pending", data="target")
+            if pv.target_pending:  # past the target intraday: say so in words as well as the solid fill
+                return Cell(fmt.price(pv.next_target), "pill", sub=f"{fmt.pct(abs(pct))} {_past(pv)}"
+                            if pct is not None else "", state="pending", data="target")
             sub = fmt.signed_pct(pct) if pct is not None else ""
             return Cell(fmt.price(pv.next_target), "pill", sub=sub, data="target")
         if key == "r_now":
@@ -460,12 +460,20 @@ class PositionsTreeModel(QAbstractItemModel):
     def _tooltip(self, pv: PositionView, key: str) -> str | None:
         if key == "symbol":
             name = pv.market.name
-            return f"{pv.symbol} — {name}" if name else pv.symbol
+            tip = f"{pv.symbol} — {name}" if name else pv.symbol
+            if pv.is_short:
+                tip += ("\nShort position: it gains when the price falls. Mkt value is negative (what buying the "
+                        "shares back would cost); the stop is above the price and the targets below it.")
+            return tip
         if key == "sector":
             if pv.market.sector_manual:
                 return f"{pv.market.sector} (set manually) — double-click to change"
             return (f"{pv.market.sector} — double-click to change" if pv.market.sector
                     else "No sector yet — double-click to enter one")
+        if key == "day_pct" and pv.is_short and not pv.is_closed and pv.day_pct:
+            moved = "fell" if pv.day_pct < 0 else "rose"
+            return (f"{pv.symbol} {moved} {fmt.pct(abs(pv.day_pct), 1)} today: "
+                    f"{'a gain' if pv.day_pct < 0 else 'a loss'} for this short")
         if key == "last" and pv.market.is_manual:
             return "Manual price override"
         if key in ("status", "last") and pv.last is None and not pv.is_closed:
@@ -487,10 +495,15 @@ class PositionsTreeModel(QAbstractItemModel):
             text = (f"Next target {st.next_r}R ({fmt.price(st.next_target)}) — lot #{lv.lot.no}, "
                     f"{lv.lot.exit_plan} plan\nNext action at {st.next_milestone.label} ({action_px})")
             if pv.target_pending:
-                text = (f"{pv.symbol} is above {fmt.price(st.next_target)} today. Targets count on the close: if it "
-                        f"closes at or above it, {st.next_r}R is reached.\n" + text)
+                text = (f"{pv.symbol} is {_past(pv)} {fmt.price(st.next_target)} today. Targets count on the close: "
+                        f"if it closes at or {_past(pv)} it, {st.next_r}R is reached.\n" + text)
             return text
         return None
+
+
+def _past(pv: PositionView) -> str:
+    """Which side of a target is past it: above for a long, below for a short."""
+    return "below" if pv.is_short else "above"
 
 
 def _align(a: str) -> Qt.AlignmentFlag:
@@ -534,6 +547,13 @@ def stop_cell(node: _Node, key: str) -> Cell:
     return cells.get(key, Cell("", "text"))
 
 
+def _open_label(t: Trade, node: _Node) -> str:
+    """▲ BUY #n, ▲ SPIN-OFF #n or ▼ SHORT #n: a short sale's arrow points down, as a sale's does."""
+    if t.is_short:
+        return f"▼ SHORT  #{node.seq or '?'}"
+    return f"▲ {'SPIN-OFF' if t.spinoff_of else 'BUY'}  #{node.seq or '?'}"
+
+
 def child_cell(node: _Node, key: str) -> Cell:
     """Cell for a child row: each value sits under the column whose heading it matches.
     Stop changes are rows too (unless hidden in the View menu); the BUY row's tooltip also lists them."""
@@ -551,7 +571,7 @@ def child_cell(node: _Node, key: str) -> Cell:
         r_now = None if lv is None else lv.current_r
         cells = {
             "symbol": Cell(fmt.short_date(t.trade_date), "num", "muted"),
-            "sector": Cell(f"▲ {'SPIN-OFF' if t.spinoff_of else 'BUY'}  #{node.seq or '?'}", "side", "positive"),
+            "sector": Cell(_open_label(t, node), "side", "negative" if t.is_short else "positive"),
             "status": Cell(f"lot #{lot.no if lot else '?'}", "muted"),
             "strategy": Cell(" · ".join(x for x in (t.strategy, t.timeframe, lot.exit_plan if lot else None) if x)
                              or fmt.DASH, "muted"),
@@ -569,11 +589,13 @@ def child_cell(node: _Node, key: str) -> Cell:
         return cells.get(key, empty)
     lv = _lot_view(node, t.lot_id)
     lot = lv.lot if lv else None
-    pl = t.shares * (t.price - lot.entry_at(t.trade_date)) if lot else None  # a spin-off cuts the entry from its date
+    # a spin-off cuts the entry from its date
+    pl = lot.direction * t.shares * (t.price - lot.entry_at(t.trade_date)) if lot else None
     rr = pl / (lot.shares * lot.r_at(t.trade_date)) if lot is not None and pl is not None else None
     cells = {
         "symbol": Cell(fmt.short_date(t.trade_date), "num", "muted"),
-        "sector": Cell(f"▼ SELL  #{node.seq or '?'}", "side", "negative"),
+        "sector": Cell(f"{'▲' if t.is_short else '▼'} {t.label}  #{node.seq or '?'}", "side",
+                       "positive" if t.is_short else "negative"),
         "status": (Cell("Stop-out", "status", badge="negative") if t.is_stop_out
                    else Cell(f"lot #{lot.no if lot else '?'}", "muted")),
         "shares": Cell(fmt.shares(t.shares), "num"),
@@ -613,7 +635,7 @@ def _stop_tooltip(node: _Node) -> str:
            f"{fmt.price(prev) if prev is not None else '?'} → {fmt.price(sc.stop)} "
            f"on {fmt.short_date(sc.effective_date)} ({how})")
     if lot is not None and lot.r:
-        locked = (sc.stop - lot.entry) / lot.r
+        locked = lot.direction * (sc.stop - lot.entry) / lot.r
         if locked == 0:
             tip += "\nAt break-even: the shares still held can no longer lose"
         elif locked > 0:
@@ -632,7 +654,7 @@ def _child_tooltip(node: _Node) -> str | None:
     lv = _lot_view(node, t.id if t.side == Side.BUY else t.lot_id)
     lot_no = lv.lot.no if lv else "?"
     if t.side == Side.BUY and t.initial_stop is not None:
-        r = t.price - t.initial_stop
+        r = t.sign * (t.price - t.initial_stop)
         lot = lv.lot if lv else None
         spun = ""
         if lot is not None and lot.basis_cuts:
@@ -640,14 +662,15 @@ def _child_tooltip(node: _Node) -> str | None:
                     + ", ".join(fmt.short_date(on) for on, _p, _n in lot.basis_cuts)
                     + f": entry {fmt.price(lot.entry)}, initial stop {fmt.price(lot.initial_stop)}, "
                     f"R/share {fmt.price(lot.r)} (×{lot.scale:.4f}); initial risk now {fmt.money(lot.risk_dollars)}")
-        return (f"{t.symbol} {'SPIN-OFF' if t.spinoff_of else 'BUY'} #{node.seq or '?'} (lot #{lot_no}): "
+        kind = "SHORT" if t.is_short else "SPIN-OFF" if t.spinoff_of else "BUY"
+        return (f"{t.symbol} {kind} #{node.seq or '?'} (lot #{lot_no}): "
                 f"{fmt.shares(t.shares)} @ {fmt.price(t.price)}\n"
                 f"Initial stop {fmt.price(t.initial_stop)}"
                 f" · R/share {fmt.price(r)} · initial risk {fmt.money(r * t.shares)}" + spun
                 + _stop_history(lv) + (f"\n{t.notes}" if t.notes else ""))
     if t.side == Side.SELL:
-        return (f"{t.symbol} SELL #{node.seq or '?'}{' (stop-out)' if t.is_stop_out else ''}: "
-                f"{fmt.shares(t.shares)} @ {fmt.price(t.price)} from lot #{lot_no}"
+        return (f"{t.symbol} {t.label} #{node.seq or '?'}{' (stop-out)' if t.is_stop_out else ''}: "
+                f"{fmt.shares(t.shares)} @ {fmt.price(t.price)} {'for' if t.is_short else 'from'} lot #{lot_no}"
                 + (f"\n{t.notes}" if t.notes else ""))
     return None
 

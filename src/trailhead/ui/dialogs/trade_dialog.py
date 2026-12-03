@@ -1,4 +1,7 @@
-"""New / Edit Trade dialog (PLAN §7.6) with live risk panel, suggested shares and FIFO lot selection."""
+"""New / Edit Trade dialog (PLAN §7.6) with live risk panel, suggested shares and FIFO lot selection.
+
+Four sides, as a broker's order ticket has them: BUY and SELL for a long lot, SHORT (opens a short lot: the stop goes
+above the price) and COVER (closes one). SHORT is stored as a BUY row with direction SHORT, COVER as its SELL rows."""
 
 from __future__ import annotations
 
@@ -28,7 +31,7 @@ from PySide6.QtWidgets import (
 from shiboken6 import isValid
 
 from ...context import AppContext
-from ...core.models import STRATEGIES, TIMEFRAMES, Portfolio, Side, Trade
+from ...core.models import STRATEGIES, TIMEFRAMES, Direction, Portfolio, Side, Trade
 from ...core.money import ZERO, cents
 from ...core.positions import LedgerError, Lot, fifo_allocate, open_lots_fifo, remaining_excluding
 from ...core.r_engine import EXIT_PLAN_LABELS, ActionKind, ExitPlan, Ladder, as_plan
@@ -45,17 +48,18 @@ from .base import AppDialog, FieldGrid, inset_panel
 from .symbol_picker_dialog import UnknownSymbolMixin
 
 
-def low_cash_warning(ctx, portfolio, edit_trade, cost) -> str | None:
-    """'Ally would go to −$1,200.00' when a buy costs more than the linked cash account holds (a warning only)."""
+def low_cash_warning(ctx, portfolio, edit_trade, cost, short: bool = False) -> str | None:
+    """'Ally would go to −$1,200.00' when a buy costs more than the linked cash account holds (a warning only). A
+    short sale adds to the account, so it never warns."""
     from ...portfolio_types.cash.service import cash_after_buy
 
-    if not cost or portfolio.id is None:
+    if not cost or portfolio.id is None or short:
         return None
     link = ctx.repos.cash_accounts.link_for(portfolio.id)
     if link is None:
         return None
     replacing = None
-    if edit_trade is not None and edit_trade.side == Side.BUY and not edit_trade.drip \
+    if edit_trade is not None and edit_trade.side == Side.BUY and not edit_trade.drip and not edit_trade.is_short \
             and edit_trade.trade_date >= link.since:
         replacing = edit_trade.shares * edit_trade.price
     got = cash_after_buy(ctx.repos, portfolio.id, ctx.today(), cost, replacing)
@@ -87,6 +91,9 @@ class _LinkButton(QPushButton):
         self.setAutoDefault(False)
 
 
+SIDES = ("BUY", "SELL", "SHORT", "COVER")
+
+
 class TradeDialog(UnknownSymbolMixin, AppDialog):
     saved = Signal(list)  # list[Trade]
 
@@ -107,12 +114,15 @@ class TradeDialog(UnknownSymbolMixin, AppDialog):
 
     # ------------------------------------------------------------------ build
     def _build(self) -> None:
-        self.side = Segmented([("BUY", "▲  BUY", "positive"), ("SELL", "▼  SELL", "negative")])
+        self.side = Segmented([("BUY", "▲  BUY", "positive"), ("SELL", "▼  SELL", "negative"),
+                               ("SHORT", "▼  SHORT", "negative"), ("COVER", "▲  COVER", "positive")])
         self.side.setProperty("scale", "large")
-        self.side.setToolTip("Keyboard: B / S")
-        for key in ("BUY", "SELL"):
+        self.side.setToolTip("Keyboard: B / S, H for short, C for cover")
+        self.side.button("SHORT").setToolTip("Sell borrowed shares: open a short position (stop above the price)")
+        self.side.button("COVER").setToolTip("Buy back shorted shares: close part or all of a short lot")
+        for key in SIDES:
             self.side.button(key).setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
-        for w in (self.side, self.side.button("BUY"), self.side.button("SELL")):
+        for w in (self.side, *(self.side.button(k) for k in SIDES)):
             w.style().unpolish(w)
             w.style().polish(w)
         self.body.addWidget(self.side)  # full width so the active side can't be missed
@@ -161,6 +171,7 @@ class TradeDialog(UnknownSymbolMixin, AppDialog):
         bg.next_row()
         self.stop = NumberEdit(4, placeholder="0.00")
         bg.add("stop", "Initial stop *", self.stop, 0, span=2)
+        self.stop.setToolTip("Below the price for a buy, above it for a short")
         bg.next_row()
         self.strategy = QComboBox()
         self.strategy.addItems(["—", *STRATEGIES])
@@ -209,7 +220,7 @@ class TradeDialog(UnknownSymbolMixin, AppDialog):
         spanel, spv = inset_panel()
         self.realized_line = label("", font_token="num")
         spv.addWidget(self.realized_line)
-        self.stop_out = QCheckBox("Stop-out — sold because the stop was hit")
+        self.stop_out = QCheckBox("Stop-out — sold because the stop was hit")  # text set per side
         self.stop_out.toggled.connect(lambda _b: setattr(self, "_stop_out_touched", True))
         self._stop_out_touched = False
         spv.addWidget(self.stop_out)
@@ -257,7 +268,7 @@ class TradeDialog(UnknownSymbolMixin, AppDialog):
         t = self.edit_trade
         pre = self.prefill
         if t is not None:
-            self.side.set_value(t.side.value, emit=False)
+            self.side.set_value(t.label, emit=False)
             self.side.setEnabled(False)
             self.symbol.setText(t.symbol)
             self.date.setDate(_qdate(t.trade_date))
@@ -282,14 +293,15 @@ class TradeDialog(UnknownSymbolMixin, AppDialog):
             self.price.user_edited = self.sell_price.user_edited = True
         else:
             self.date.setDate(_qdate(self.ctx.today()))
-            side = pre.get("side", "BUY")
-            self.side.set_value(side, emit=False)
             if pre.get("symbol"):
                 self.symbol.setText(pre["symbol"])
+            side = self._side_for(pre.get("side", "BUY"), pre.get("lot_id"))
+            self.side.set_value(side, emit=False)
+            closing = side in ("SELL", "COVER")
             if pre.get("shares") is not None:
-                (self.sell_shares if side == "SELL" else self.shares).set_value(pre["shares"], 0)
+                (self.sell_shares if closing else self.shares).set_value(pre["shares"], 0)
             if pre.get("price") is not None:
-                (self.sell_price if side == "SELL" else self.price).set_value(pre["price"])
+                (self.sell_price if closing else self.price).set_value(pre["price"])
                 self.sell_price.user_edited = self.price.user_edited = True
         self._refresh_symbol_info()
         self._reload_lots(select=(t.lot_id if t is not None and t.side == Side.SELL else pre.get("lot_id")))
@@ -297,7 +309,35 @@ class TradeDialog(UnknownSymbolMixin, AppDialog):
 
     # ------------------------------------------------------------------ helpers
     def is_buy(self) -> bool:
-        return self.side.value() == "BUY"
+        """Opens a lot: a buy or a short sale."""
+        return self.side.value() in ("BUY", "SHORT")
+
+    def is_short(self) -> bool:
+        return self.side.value() in ("SHORT", "COVER")
+
+    def direction(self) -> int:
+        return -1 if self.is_short() else 1
+
+    def _held_other_way(self) -> str | None:
+        """'short' or 'long' when the symbol is held in the other direction than the dialog's side (a portfolio
+        holds a symbol one way at a time), else None."""
+        short = self.is_short()
+        other = [x for x in open_lots_fifo(self.snap.lots, self.sym(), exclude_sell_id=self._exclude_sell_id())
+                 if x.is_short != short]
+        if not other:
+            return None
+        return "long" if short else "short"
+
+    def _side_for(self, side: str, lot_id: int | None) -> str:
+        """A prefilled BUY or SELL for a symbol held short (or a short lot) is a SHORT or a COVER."""
+        if side not in ("BUY", "SELL"):
+            return side
+        lot = next((x for x in self.snap.lots if x.id == lot_id), None) if lot_id is not None else None
+        short = lot.is_short if lot is not None else any(
+            x.is_short for x in open_lots_fifo(self.snap.lots, self.sym()))
+        if not short:
+            return side
+        return "SHORT" if side == "BUY" else "COVER"
 
     def sym(self) -> str:
         return self.symbol.text().strip().upper()
@@ -307,7 +347,10 @@ class TradeDialog(UnknownSymbolMixin, AppDialog):
         return t.id if t is not None and t.side == Side.SELL else None
 
     def _open_lots(self) -> list[Lot]:
-        return open_lots_fifo(self.snap.lots, self.sym(), exclude_sell_id=self._exclude_sell_id())
+        """Open lots on the dialog's side: long lots to sell, short lots to cover."""
+        short = self.is_short()
+        return [x for x in open_lots_fifo(self.snap.lots, self.sym(), exclude_sell_id=self._exclude_sell_id())
+                if x.is_short == short]
 
     def _selected_lot(self) -> Lot | None:
         lot_id = self.lot.currentData()
@@ -445,7 +488,7 @@ class TradeDialog(UnknownSymbolMixin, AppDialog):
         p, s = self.price.value(), self.stop.value()
         if p is None or s is None:
             return 0
-        return suggested_shares(self.portfolio.risk_per_trade, p, s)
+        return suggested_shares(self.portfolio.risk_per_trade, p, s, direction=self.direction())
 
     def _tranche(self) -> Decimal | None:
         lot = self._selected_lot()
@@ -466,13 +509,15 @@ class TradeDialog(UnknownSymbolMixin, AppDialog):
     # ------------------------------------------------------------------ live update
     def _update_all(self) -> None:
         buy = self.is_buy()
+        side = self.side.value()
         verb = "Edit" if self.edit_trade is not None else "New"
-        self.title_label.setText(f"{verb} {'buy' if buy else 'sell'}")
+        self.title_label.setText(f"{verb} {side.lower()}")
         self.title_label.setProperty("role", "title")
-        self.title_label.setProperty("tone", "positive" if buy else "negative")
+        self.title_label.setProperty("tone", "positive" if side in ("BUY", "COVER") else "negative")
         self.title_label.style().unpolish(self.title_label)
         self.title_label.style().polish(self.title_label)
-        self.setWindowTitle(f"{verb} {'buy' if buy else 'sell'}")
+        self.setWindowTitle(f"{verb} {side.lower()}")
+        self.stop_out.setText(f"Stop-out — {'covered' if self.is_short() else 'sold'} because the stop was hit")
         self.buy_box.setVisible(buy)
         self.sell_box.setVisible(not buy)
         if not buy:
@@ -501,7 +546,7 @@ class TradeDialog(UnknownSymbolMixin, AppDialog):
         """Deployed cost basis, excluding the lot being edited."""
         deployed = self.snap.deployed
         t = self.edit_trade
-        if t is not None and t.side == Side.BUY:
+        if t is not None and t.side == Side.BUY:  # a buy or a short sale: both count toward Deployed
             lot = next((lot for lot in self.snap.lots if lot.id == t.id), None)
             if lot is not None:
                 deployed -= lot.cost_basis_open
@@ -534,29 +579,35 @@ class TradeDialog(UnknownSymbolMixin, AppDialog):
             self.levels_line.setText("Enter price and initial stop to see R levels")
             return
         deployed = self._deployed_excluding_edit()
+        d = self.direction()
         chk = check_buy(price=p, stop=s, shares=n or ZERO, deployed=deployed, max_amount=self.portfolio.max_amount,
-                        risk_per_trade=self.portfolio.risk_per_trade)
+                        risk_per_trade=self.portfolio.risk_per_trade, direction=d)
         parts = []
         if chk.r_per_share is not None and chk.r_per_share > 0:
             parts.append(f"R/share {fmt.price(chk.r_per_share)}")
             if n:
                 parts.append(f"Risk {fmt.money(chk.risk_dollars)} ({fmt.pct(chk.risk_pct_of_max, 2)})")
         if n:
-            parts.append(f"Cost {fmt.money(chk.cost)}")
+            parts.append(f"{'Proceeds' if d < 0 else 'Cost'} {fmt.money(chk.cost)}")
         self.risk_line.setText(" · ".join(parts) or "—")
-        if s is not None and s < p:
+        if s is not None and d * (p - s) > 0:
             plan = as_plan(self.exit_plan.currentData())
-            lad = Ladder(p, s, n or Decimal(1), plan)
+            lad = Ladder(p, s, n or Decimal(1), plan, d)
             ks = (1, 2, 3) if plan == ExitPlan.P123 else (1, 2, 3, 6)
             self.levels_line.setText(" · ".join(f"{k}R {fmt.price(cents(lad.level(k)))}" for k in ks))
         else:
             self.levels_line.setText("")
+        other = self._held_other_way() if self.edit_trade is None else None
+        if other:
+            fix = "SELL to close it" if other == "long" else "COVER to close it"
+            self._add_warning(f"{self.sym()} is held {other} in this portfolio. Choose {fix} first, or "
+                              f"{'BUY' if other == 'long' else 'SHORT'} to add to it.", blocking=True)
         for w in chk.warnings:
             if w.blocking:
                 continue
             self._add_warning(w.message)
         self._warnings = [w for w in chk.warnings if not w.blocking]
-        low = low_cash_warning(self.ctx, self.portfolio, self.edit_trade, chk.cost if n else ZERO)
+        low = low_cash_warning(self.ctx, self.portfolio, self.edit_trade, chk.cost if n else ZERO, short=d < 0)
         if low:
             self._add_warning(low)
             self._warnings.append(low)
@@ -587,7 +638,9 @@ class TradeDialog(UnknownSymbolMixin, AppDialog):
         lot = self._selected_lot()
         if not self._stop_out_touched and lot is not None:
             self.stop_out.blockSignals(True)
-            self.stop_out.setChecked(price is not None and price <= self._then_price(lot.current_stop))
+            # at or through the stop: below it for a long, above it for a short
+            self.stop_out.setChecked(price is not None
+                                     and lot.direction * (price - self._then_price(lot.current_stop)) <= 0)
             self.stop_out.blockSignals(False)
         lots = {lot.id: lot for lot in self.snap.lots}
         self.split_strip.setVisible(bool(plan and len(plan) > 1))
@@ -599,12 +652,17 @@ class TradeDialog(UnknownSymbolMixin, AppDialog):
             self.realized_line.setText(err)
             return
         if not self.lot.count():
-            self.realized_line.setText(f"No open lots for {self.sym() or 'this symbol'}")
+            other = self._held_other_way()
+            text = f"No open {'short ' if self.is_short() else ''}lots for {self.sym() or 'this symbol'}"
+            if other:
+                text += f": it is held {other}, choose {'SELL' if other == 'long' else 'COVER'}"
+            self.realized_line.setText(text)
             return
         if plan is None or price is None:
             self.realized_line.setText("Realized: —")
             return
-        pl = sum((self._then_shares(q) * (price - self._then_price(lots[lid].entry)) for lid, q in plan), ZERO)
+        pl = sum((lots[lid].direction * self._then_shares(q) * (price - self._then_price(lots[lid].entry))
+                  for lid, q in plan), ZERO)
         risk = sum((lots[lid].shares * lots[lid].r for lid, _ in plan), ZERO)
         r = pl / risk if risk else None
         self.realized_line.setText(f"Realized: {fmt.signed_money(pl)} · {fmt.r_mult(r)}")
@@ -621,8 +679,9 @@ class TradeDialog(UnknownSymbolMixin, AppDialog):
         if e.type() == QEvent.Type.KeyPress and self.side.isEnabled():
             fw = self.focusWidget()
             typing = isinstance(fw, (QLineEdit, QPlainTextEdit, QAbstractSpinBox, QComboBox))
-            if not typing and e.key() in (Qt.Key.Key_B, Qt.Key.Key_S) and not e.modifiers():
-                self.side.set_value("BUY" if e.key() == Qt.Key.Key_B else "SELL")
+            keys = {Qt.Key.Key_B: "BUY", Qt.Key.Key_S: "SELL", Qt.Key.Key_H: "SHORT", Qt.Key.Key_C: "COVER"}
+            if not typing and e.key() in keys and not e.modifiers():
+                self.side.set_value(keys[e.key()])
                 return True
         return super().eventFilter(obj, e)
 
@@ -637,6 +696,9 @@ class TradeDialog(UnknownSymbolMixin, AppDialog):
             self.grid.set_error("date", "Date cannot be in the future")
             ok = False
         return ok
+
+    def _direction_enum(self) -> Direction:
+        return Direction.SHORT if self.is_short() else Direction.LONG
 
     def submit(self) -> bool:
         self._check_symbol_before_save()
@@ -656,8 +718,9 @@ class TradeDialog(UnknownSymbolMixin, AppDialog):
                 if s is None:
                     g.set_error("stop", "Initial stop is required")
                     ok = False
-                elif p is not None and s >= p:
-                    g.set_error("stop", "Initial stop must be below the price")
+                elif p is not None and self.direction() * (p - s) <= 0:
+                    g.set_error("stop", "A short's initial stop must be above the price" if self.is_short()
+                                else "Initial stop must be below the price")
                     ok = False
                 elif s <= 0:
                     g.set_error("stop", "Initial stop must be positive")
@@ -677,7 +740,7 @@ class TradeDialog(UnknownSymbolMixin, AppDialog):
                 else:
                     t = Trade(None, pid, self.sym(), Side.BUY, d, n, p, initial_stop=s,  # type: ignore[arg-type]
                               strategy=strategy, timeframe=timeframe, notes=notes,
-                              exit_plan=self.exit_plan.currentData())
+                              exit_plan=self.exit_plan.currentData(), direction=self._direction_enum())
                     self.result_trades = [self.ctx.repos.trades.add(t)]
             else:
                 g = self.sell_grid
@@ -685,7 +748,7 @@ class TradeDialog(UnknownSymbolMixin, AppDialog):
                 price, n = self.sell_price.value(), self.sell_shares.value()
                 lot = self._selected_lot()
                 if lot is None:
-                    g.set_error("lot", "No open lot to sell from")
+                    g.set_error("lot", "No open short lot to cover" if self.is_short() else "No open lot to sell from")
                     ok = False
                 if n is None or n <= 0:
                     g.set_error("sell_shares", "Enter shares")
@@ -710,7 +773,7 @@ class TradeDialog(UnknownSymbolMixin, AppDialog):
                     self.result_trades = [self.ctx.repos.trades.update(t)]
                 else:
                     trades = [Trade(None, pid, self.sym(), Side.SELL, d, self._then_shares(q), price, lot_id=lid,
-                                    notes=notes, exit_reason=reason)
+                                    notes=notes, exit_reason=reason, direction=self._direction_enum())
                               for lid, q in plan]
                     self.result_trades = self.ctx.repos.trades.add_many(trades)
         except RepoError as e:
