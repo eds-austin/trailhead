@@ -329,6 +329,41 @@ def dashboard_bottom(s: Session) -> None:
     save(grab(body, QRect(0, top, body.width(), body.height() - top)), "dashboard-bottom")
 
 
+# ---------------------------------------------------------------------------------------------- chapter 4
+def narrow(s: Session) -> None:
+    """The table shots' window: sidebar collapsed, about 1,050 px of content."""
+    s.win.sidebar.set_collapsed(True)
+    s.win.resize(TABLE_WINDOW_WIDTH, s.win.height())
+    settle()
+
+
+@shot("summary-strip")
+def summary_strip(s: Session) -> None:
+    """The Stats by and Period controls, the summary cards and the R distribution card."""
+    tab = s.portfolio(sample_data.SWING)
+    narrow(s)
+    bottom = within(tab.splitter, tab).top() - 4
+    save(grab(tab, QRect(0, 0, tab.width(), bottom)), "summary-strip")
+
+
+@shot("performance-view")
+def performance_view(s: Session) -> None:
+    """The Performance view grouped by strategy, as it looks at the table shots' width: the table runs on past the
+    right edge (StDev, SQN, P/L, Avg days) and scrolls. Cropping it narrower cuts the toolbar's right-hand label;
+    a narrower window squeezes the toolbar into its legend."""
+    tab = s.portfolio(sample_data.SWING)
+    narrow(s)
+    tab.view_mode.set_value("performance")
+    tab.group_by.set_value("strategy")
+    settle()
+    perf = tab.perf
+    last = perf.rowCount() - 1
+    bottom = perf.rowViewportPosition(last) + perf.rowHeight(last)
+    panel = tab.splitter.widget(0)
+    top = within(perf.viewport(), panel).top()
+    save(grab(panel, QRect(0, 0, panel.width(), top + bottom + 8)), "performance-view")
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--only", nargs="*", help="shot names (default: all)")
