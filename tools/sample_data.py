@@ -1,5 +1,5 @@
-"""Made-up sample data for screenshots: a Swing (Stock Trading), a Long-term and a Savings (Cash) portfolio with
-invented prices, trades, dividends and interest. No real holdings.
+"""Made-up sample data for screenshots: Swing trades (Stock Trading), Retirement (Long-term Holdings) and
+Emergency fund (Cash) portfolios with invented prices, trades, dividends and interest. No real holdings.
 
     uv run python tools/sample_data.py /tmp/sample.db
     uv run trailhead --db /tmp/sample.db
@@ -35,6 +35,8 @@ from trailhead.core.models import (
 from trailhead.data.db import connect
 from trailhead.data.repo import Repos
 
+# Portfolio names that can't be mistaken for the type names in the manual's screenshots
+SWING, LONG_TERM, CASH = "Swing trades", "Retirement", "Emergency fund"
 TODAY = date(2026, 12, 1)
 START = date(2025, 11, 3)
 rng = random.Random(7)
@@ -93,7 +95,7 @@ def main(out: Path) -> None:
                                      "ok": True, "source": "yfinance", "errors": [], "quotes": 12})
 
     # ---------------------------------------------------------------- Swing (Stock Trading)
-    sw = r.portfolios.create(Portfolio(None, "Swing", D(100000), D("0.01")))
+    sw = r.portfolios.create(Portfolio(None, SWING, D(100000), D("0.01")))
     m = {}
     m["NVDA"] = market(r, "NVDA", "NVIDIA Corporation", "Technology",
                        [(START, 140), (date(2026, 6, 15), 120), (date(2026, 7, 10), 128.4), (date(2026, 9, 14), 145),
@@ -169,7 +171,7 @@ def main(out: Path) -> None:
             sell(b, sd, q, spx, bool(stop_out))
 
     # ---------------------------------------------------------------- Long-term
-    lt = r.portfolios.create(Portfolio(None, "Long-term", D(0), type="long_term"))
+    lt = r.portfolios.create(Portfolio(None, LONG_TERM, D(0), type="long_term"))
     holdings = [
         ("SCHD", "Schwab U.S. Dividend Equity ETF", "Income", date(2024, 3, 4), 800, 25.10, 27.4, D("0.26"), 3),
         ("KO", "The Coca-Cola Company", "Equity", date(2023, 6, 1), 150, 58.00, 69.5, D("0.51"), 3),
@@ -197,7 +199,7 @@ def main(out: Path) -> None:
         r.market.upsert_dividends(divs)
 
     # ---------------------------------------------------------------- Savings (Cash)
-    cp = r.portfolios.create(Portfolio(None, "Savings", D(0), type="cash"))
+    cp = r.portfolios.create(Portfolio(None, CASH, D(0), type="cash"))
     acct = r.cash_accounts.create(CashAccount(None, cp.id, "High-yield savings", CashAccountKind.SAVINGS,
                                               date(2026, 1, 2), "Ally"), D(25000), D("0.040"))
     bal = D(25000)

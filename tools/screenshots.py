@@ -97,7 +97,16 @@ def within(w: QWidget, root: QWidget) -> QRect:
 
 
 def grab(root: QWidget, crop: QRect | None = None) -> QPixmap:
-    return root.grab(crop if crop is not None else QRect(QPoint(0, 0), root.size()))
+    """`root` (or `crop` of it) on the window background: a widget that leaves its background to its parent, like
+    the Dashboard's scrolled content, would otherwise come out transparent, which shows as white."""
+    pm = root.grab(crop if crop is not None else QRect(QPoint(0, 0), root.size()))
+    out = QPixmap(pm.size())
+    out.setDevicePixelRatio(pm.devicePixelRatio())
+    out.fill(QColor(tokens.DARK.bg))
+    p = QPainter(out)
+    p.drawPixmap(QPoint(0, 0), pm)
+    p.end()
+    return out
 
 
 def markers(pm: QPixmap, points: list[tuple[int, QPoint]]) -> QPixmap:
@@ -174,7 +183,7 @@ def trade_dialog_buy(s: Session) -> None:
     """The New trade dialog filled in for a buy, numbered as the chapter's steps."""
     from trailhead.ui.dialogs.trade_dialog import TradeDialog
 
-    tab = s.portfolio("Swing")
+    tab = s.portfolio(sample_data.SWING)
     dlg = TradeDialog(s.ctx, tab.portfolio, tab.snapshot, parent=s.win)
     dlg.show()
     dlg.symbol.setText("AAPL")
@@ -212,7 +221,7 @@ def rows_crop(tab, last_row_bottom: int, pad: int = 8) -> QRect:
 @shot("positions-table")
 def positions_table(s: Session) -> None:
     """The positions table with one position unfolded, trimmed to the columns the chapter describes."""
-    tab = s.portfolio("Swing")
+    tab = s.portfolio(sample_data.SWING)
     trimmed_table(s, tab)
     nv = row_of(tab, "NVDA")
     tab.view.expand(nv)
@@ -228,7 +237,7 @@ def action_hover(s: Session) -> None:
     """A row's Action cell with its button showing, as when the pointer is over the row."""
     from PySide6.QtCore import QPersistentModelIndex
 
-    tab = s.portfolio("Swing")
+    tab = s.portfolio(sample_data.SWING)
     trimmed_table(s, tab)
     idx = row_of(tab, "MSFT")
     tab.view._delegate.hover_row = QPersistentModelIndex(idx)
@@ -243,7 +252,7 @@ def sell_dialog(s: Session) -> None:
     from trailhead.portfolio_types.stock_trading.ladder import next_sale
     from trailhead.ui.dialogs.trade_dialog import TradeDialog
 
-    tab = s.portfolio("Swing")
+    tab = s.portfolio(sample_data.SWING)
     pv = next(p for p in tab.snapshot.positions if p.symbol == "MSFT")
     sale = next_sale(pv, None)
     dlg = TradeDialog(s.ctx, tab.portfolio, tab.snapshot, parent=s.win,
@@ -258,12 +267,66 @@ def sell_dialog(s: Session) -> None:
 @shot("detail-pane")
 def detail_pane(s: Session) -> None:
     """The detail pane for an open position: chart on the left, a ladder card per lot on the right."""
-    tab = s.portfolio("Swing")
+    tab = s.portfolio(sample_data.SWING)
     nv = row_of(tab, "NVDA")
     tab.view.setCurrentIndex(nv)
     tab._on_position_activated(nv)
     settle(12)
     save(grab(tab.detail), "detail-pane")
+
+
+# ---------------------------------------------------------------------------------------------- chapter 2
+@shot("portfolio-dialog")
+def portfolio_dialog(s: Session) -> None:
+    """New portfolio, filled in for a Stock Trading portfolio: the risk per trade shows under the fields."""
+    from trailhead.ui.dialogs.portfolio_dialog import PortfolioDialog
+
+    dlg = PortfolioDialog(s.ctx, parent=s.win)
+    dlg.show()
+    dlg.name.setText(sample_data.SWING)
+    dlg.type.setCurrentIndex(dlg.type.findData("stock_trading"))
+    dlg.max_amount.set_value(D(100000))
+    dlg.risk.set_value(D(1))
+    settle()
+    dlg.name.clearFocus()
+    settle()
+    save(grab(dlg), "portfolio-dialog")
+    dlg.reject()
+
+
+@shot("header")
+def header(s: Session) -> None:
+    """The left end of the header: page switcher, price status and refresh."""
+    s.portfolio(sample_data.SWING)
+    h = s.win.header
+    right = within(h.refresh_btn, h).right() + 12
+    save(grab(h, QRect(0, 0, right, h.height())), "header")
+
+
+def dashboard_body(s: Session) -> QWidget:
+    """The Dashboard's scrolled content in a narrow window. Grabbing it shows all of it, not only the part
+    scrolled into view."""
+    s.win.sidebar.set_collapsed(True)
+    s.win.resize(TABLE_WINDOW_WIDTH, s.win.height())  # narrower clips the Portfolio column's subtitles
+    s.win.show_page("dashboard")
+    settle(12)
+    return s.win.dashboard.table.parentWidget().parentWidget()  # table → its panel → the scrolled body
+
+
+@shot("dashboard-top")
+def dashboard_top(s: Session) -> None:
+    """Period switch, the summary band and the cumulative P/L chart."""
+    body = dashboard_body(s)
+    bottom = within(s.win.dashboard.chart.parentWidget(), body).bottom() + 1
+    save(grab(body, QRect(0, 0, body.width(), bottom)), "dashboard-top")
+
+
+@shot("dashboard-bottom")
+def dashboard_bottom(s: Session) -> None:
+    """The portfolios table and the three panels under it."""
+    body = dashboard_body(s)
+    top = within(s.win.dashboard.table.parentWidget(), body).top()
+    save(grab(body, QRect(0, top, body.width(), body.height() - top)), "dashboard-bottom")
 
 
 def main() -> None:
