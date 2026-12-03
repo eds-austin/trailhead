@@ -268,6 +268,26 @@ def sell_dialog(s: Session) -> None:
     dlg.reject()
 
 
+SHORT_COLUMNS = {"symbol", "sector", "shares", "avg_entry", "last", "mkt_value", "stop", "target", "r_now"}
+
+
+@shot("short-position")
+def short_position(s: Session) -> None:
+    """The INTC short unfolded, found with the search box: SHORT badge, a short sale, a cover and a lowered stop,
+    with the columns that read differently for a short (Mkt value, Stop, Next target)."""
+    tab = s.portfolio(sample_data.SWING)
+    trimmed_table(s, tab, SHORT_COLUMNS)
+    tab.search.setText("INTC")
+    settle()
+    idx = row_of(tab, "INTC")
+    tab.view.expand(idx)
+    settle()
+    last = idx
+    while tab.view.indexBelow(last).isValid():
+        last = tab.view.indexBelow(last)
+    save(grab(tab.splitter.widget(0), rows_crop(tab, tab.view.visualRect(last).bottom())), "short-position")
+
+
 @shot("detail-pane")
 def detail_pane(s: Session) -> None:
     """The detail pane for an open position: chart on the left, a ladder card per lot on the right."""

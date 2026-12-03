@@ -227,7 +227,7 @@ def main(out: Path) -> None:
         interest = (bal * D("0.040") / 12).quantize(D("0.01"))
         r.cash_accounts.add(CashTxn(None, acct.id, end, CashTxnKind.INTEREST, interest, period_end=end))
         bal += interest
-    r.cash_accounts.link(CashLink(sw.id, acct.id, date(2026, 11, 1)))
+    r.cash_accounts.link(CashLink(sw.id, acct.id, date(2026, 10, 1)))  # from before the INTC short: sale and cover
     r.conn.close()
     print("wrote", out)
 

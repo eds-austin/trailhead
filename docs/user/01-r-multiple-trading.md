@@ -117,6 +117,16 @@ the current price is at or below it, without waiting for the close.
 > If the price trades above a milestone during the day, Trailhead highlights the next-target chip in the positions
 > table to show it's likely to be reached at the close. It isn't reached until then.
 
+## Short trades
+
+A short works the same way, upside down. You sell borrowed shares first and buy them back later, so your initial stop
+sits above the entry, and R per share is the stop minus the entry. Short 100 shares at $50 with a stop at $53 and R
+is $3 a share, as before. Cover at $44 and you've made 2R; get stopped out at $53 and you've lost 1R.
+
+The ladder is mirrored. The 1R milestone is $47, 3R is $41, and each stop move brings the stop down towards the
+price. A milestone counts when a day closes at or below its level, Trailhead tracks the lowest close instead of the
+highest, and a stop is hit when the price is at or above it. Position size comes from the same risk budget.
+
 ## Suggestions, not orders
 
 Trailhead never acts for you. When a milestone is reached it suggests a sale, a stop raise or both; when a stop is

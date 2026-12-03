@@ -54,7 +54,7 @@ To record a deposit, a withdrawal or a transfer between two of your accounts:
 
 A transfer appears in both accounts; delete either side and both go.
 
-![The accounts table with High-yield savings unfolded: its monthly interest entries, newest first, each with the balance after it](images/cash-table.png "An account unfolded to its ledger, newest first, with the running balance after each entry. Some columns are hidden here with Columns, so the table fits the page.")
+![The accounts table with High-yield savings unfolded: monthly interest entries and the linked Swing trades portfolio's buy, sales, short sale and cover, newest first, each with the balance after it](images/cash-table.png "An account unfolded to its ledger, newest first, with the running balance after each entry. Some columns are hidden here with Columns, so the table fits the page.")
 
 Unfold an account to see its ledger, newest first, with the running balance after each entry.
 
@@ -79,7 +79,7 @@ Small differences add up: a fee you didn't record, interest that compounds diffe
 often, check Trailhead's balance against your bank's. Accounts that haven't been trued up for 30 days show **True up
 due**, here and on the Dashboard.
 
-![The True up dialog for High-yield savings: an actual balance of 25938.51 against 25,932.09 in the app, a difference of +$6.42, booked as Interest](images/true-up-dialog.png "Trailhead shows its own balance on that date and the difference, and books the difference as interest or an adjustment.")
+![The True up dialog for High-yield savings: an actual balance of 46721.51 against 46,715.09 in the app, a difference of +$6.42, booked as Interest](images/true-up-dialog.png "Trailhead shows its own balance on that date and the difference, and books the difference as interest or an adjustment.")
 
 1. Click **True up** in the account's Action column, or select the account and click **True up** above the table,
    or right-click it and choose **True up…**.
@@ -98,7 +98,9 @@ cash account's balance follows the trades:
 
 - a sale adds its proceeds;
 - a buy subtracts its cost;
-- a confirmed cash dividend adds its amount.
+- a confirmed cash dividend adds its amount;
+- for a short (Chapter 3), the short sale adds its proceeds, a cover subtracts its cost, and a dividend you owe
+  while short subtracts its amount.
 
 To link them:
 

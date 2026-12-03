@@ -20,7 +20,7 @@ Everything in one place, for looking up rather than reading.
 | Ctrl+B | Back up now |
 | Ctrl+, | Settings |
 | Ctrl+Q | Quit (backs up first) |
-| B / S | In the trade dialog: switch between BUY and SELL |
+| B / S / H / C | In the trade dialog: switch to BUY, SELL, SHORT or COVER |
 
 **Help ▸ Keyboard shortcuts** shows the list in the app.
 
@@ -43,7 +43,7 @@ sidebar · Toggle detail pane · Alerts… · Dashboard
 | Where | Items |
 |---|---|
 | Portfolio in the sidebar | Open · Rename / edit settings… · Export JSON… · Archive |
-| Stock Trading position | Record sell… · Set stop… · Add-on buy… · Rebuild stop history from ladder… · Stock splits… · Record spin-off… · Change symbol… · Override price… · Edit sector… · Copy symbol |
+| Stock Trading position | Record sell… (Record cover… on a short) · Set stop… · Add-on buy… (Add to short…) · Rebuild stop history from ladder… · Stock splits… · Record spin-off… · Change symbol… · Override price… · Edit sector… · Copy symbol |
 | Stock Trading trade or stop row | Edit trade… · Delete trade · Undo stop change |
 | Long-term holding | Buy more… · Sell… · Set stop & target… · Record spin-off… · Confirm dividend… · Record dividend… · Stock splits… · Change symbol… · Override price… · Edit sector… · Copy symbol |
 | Cash account | Move money… · Confirm interest… · True up… · Change rate… · Link portfolio… · Edit account… · Delete account… |
@@ -84,6 +84,10 @@ Some items only appear when they apply, for example Undo spin-off after a spin-o
 R = entry − initial stop. Level *k*R = entry + *k* × R. A milestone is reached when a daily close is at or above its
 level. The four tranches are ¼ of the original shares each; the last (the runner) takes any remainder.
 
+For a short, everything is mirrored: R = initial stop − entry, level *k*R = entry − *k* × R, a milestone is reached
+when a daily close is at or below its level, and each ladder stop is below the one before. In the tables below, read
+"below" for "above".
+
 **1-3-6**
 
 | Milestone | Reached at | Sell | Ladder stop |
@@ -105,17 +109,17 @@ level. The four tranches are ¼ of the original shares each; the last (the runne
 | M3 | 3R | tranche 3 | 2R |
 | T4, T5, T6 … | 4R, 5R, 6R … | — | 1R below the level |
 
-The **next target** shown in the table is always the next whole R above the highest close, whether or not that level
-calls for an action.
+The **next target** shown in the table is always the next whole R beyond the best close (the highest for a long, the
+lowest for a short), whether or not that level calls for an action.
 
 ## Alerts
 
 | Alert | Raised when | Urgency | Discord category |
 |---|---|---|---|
-| Stop hit | The live price is at or below the current stop | Urgent | Stop hit |
-| Near stop | The price is within Near stop % above the stop | Watch | Near stop |
+| Stop hit | The live price is at or below the current stop (at or above for a short) | Urgent | Stop hit |
+| Near stop | The price is within Near stop % of the stop, not yet through it | Watch | Near stop |
 | Target reached | A milestone is reached with a sale due | Due | Target: sale suggested |
-| Target reached | A milestone is reached with only a stop raise due | Due | Target: raise stop only |
+| Target reached | A milestone is reached with only a stop move due | Due | Target: move stop only |
 | Earnings soon | Earnings are within the set number of days | Watch | Earnings soon |
 
 Alerts use the same words as the table's Action column. Dividends, interest and split reviews appear in the tables
@@ -139,23 +143,23 @@ Columns marked * are hidden by default; turn them on under **Columns**.
 
 | Column | Shows |
 |---|---|
-| Symbol | Ticker; hover for the price peek |
-| Sector | From Yahoo, or as you set it; on trade rows, the trade type (▲ BUY, ▼ SELL, ▲ STOP) |
+| Symbol | Ticker, with a SHORT badge for a short position; hover for the price peek |
+| Sector | From Yahoo, or as you set it; on trade rows, the trade type (▲ BUY, ▼ SELL, ▼ SHORT, ▲ COVER, and ▲ STOP or ▼ STOP for a stop moved up or down) |
 | Status | OPEN or CLOSED; on trade rows, the lot number or Stop-out |
 | Strategy / TF | Strategy · time frame · exit plan |
 | Shares | Open / original shares |
 | Avg entry | Average entry of the open lots |
 | Last | Last price; M = manual |
-| Day % | Today's change |
-| Mkt value | Open shares × last |
-| % port. | Share of the portfolio's value |
-| Stop | Current stop (highest among open lots) and distance from last |
-| Next target | Next whole R above the highest close (lowest among open lots) and distance |
+| Day % | Today's change in the price |
+| Mkt value | Open shares × last; negative for a short |
+| % port. | Share of the portfolio's gross value (a short counts at its full size) |
+| Stop | Current stop (the nearest exit among open lots) and distance from last |
+| Next target | Next whole R beyond the best close (the nearest among open lots) and distance |
 | R now | Unrealized R of the open lots |
 | Unreal. P/L | Unrealized gain or loss |
 | Real. P/L | Realized gain or loss from sales |
 | Total P/L | Unrealized + realized + dividends |
-| Open risk | Open shares × (last − current stop) |
+| Open risk | Open shares × the distance from last to the current stop |
 | Earnings | Next earnings date |
 | Div yield * | Annual dividend ÷ last price |
 | Days | Days held |
@@ -272,17 +276,19 @@ with a sell date and exit price becomes a buy and a sale of all its shares.
 
 | Term | Meaning |
 |---|---|
-| R | The risk on a trade at entry: entry − initial stop, per share or times the shares |
+| R | The risk on a trade at entry: entry − initial stop (initial stop − entry for a short), per share or times the shares |
 | R multiple | A result expressed in R: +2R made twice the risk |
 | Lot | One buy, with its own entry, stop, R and ladder |
 | Position | All the lots of one symbol from the first buy until every share is sold |
+| Short | A position opened by selling borrowed shares; it gains when the price falls |
+| Cover | Buying back shares you've sold short, closing part or all of a short lot |
 | Milestone | A level in R where the exit plan says to act |
 | Tranche | One quarter of a lot's original shares, sold at a milestone |
 | Runner | The last tranche, which rides a trailing stop |
 | Ladder stop | Where the exit plan puts the stop at the highest milestone reached |
 | Expectancy | The average R of closed trades |
 | SQN | System Quality Number: √(trades, up to 100) × expectancy ÷ standard deviation |
-| Open risk | What you'd lose if every open position fell to its current stop |
-| Deployed | The cost of open lots in a Stock Trading portfolio |
+| Open risk | What you'd lose if every open position moved to its current stop |
+| Deployed | The cost of open lots in a Stock Trading portfolio; a short at the value it was sold for |
 | Yield on cost | Annual income ÷ what you paid |
 | True-up | Checking a cash account's balance against the bank's and recording the difference |

@@ -94,6 +94,9 @@ did. If you'd already raised the parent's stop, the new lot gets a matching stop
 > The new lot's ladder starts on the ex-date. If its price is already above 1R, it suggests selling the first
 > quarter, even though you already took that profit on the parent.
 
+A spin-off can't be recorded on a short position: you'd owe the lender the new company's shares as well, which
+Trailhead doesn't track. Cover the short first, or enter the new shares by hand as a short of their own.
+
 ### Undo a spin-off
 
 Right-click the **⑂ SPIN-OFF** row (Long-term) or the parent position (Stock Trading) and choose **Undo spin-off of

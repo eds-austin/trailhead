@@ -28,12 +28,14 @@ trades did in the period.
 
 **Where things stand now:**
 
-- **Portfolio value**: the market value of open positions, with today's change. Cash isn't included; it lives in a
-  Cash portfolio (Chapter 6).
+- **Portfolio value**: the market value of open positions, with today's change. A short counts as negative, so
+  shorts are netted against longs. Cash isn't included; it lives in a Cash portfolio (Chapter 6).
 - **Unrealized P/L**: open positions' gain or loss, and as a share of their cost.
-- **Open risk**: what you'd lose if every open position fell to its current stop, and that as a share of the value.
-  It turns amber above the limit in **Settings ▸ Alerts ▸ Open risk warn %**.
-- **Deployed / Max**: the cost of your open lots against the portfolio's max amount.
+- **Open risk**: what you'd lose if every open position moved to its current stop, and that as a share of the value.
+  It turns amber above the limit in **Settings ▸ Alerts ▸ Open risk warn %**. With shorts open, the share is of the
+  gross value, where a short counts at its full size.
+- **Deployed / Max**: the cost of your open lots against the portfolio's max amount. A short counts at the value you
+  sold it for.
 
 **How closed trades did in the period:**
 
@@ -64,7 +66,8 @@ don't.
    - **Strategy**: Pullback, Breakout, Reversion.
    - **Time frame**: Monthly/Weekly, Weekly/Daily, Daily/Hourly, Intraday.
    - **Exit plan**: 1-3-6 or 1-2-3.
-   - **Strategy × Time frame**: each strategy, with its time frames listed under it.
+   - **Strategy × TF**: each strategy, with its time frames listed under it.
+   - **Direction**: long trades and short trades.
 3. To see one group's trades in the R distribution card, click its row.
 4. To go back to the positions, click **Positions**.
 

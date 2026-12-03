@@ -10,8 +10,8 @@ from your risk budget, so give it the stop before the share count.
 
 ![The New trade dialog for a buy of AAPL, with numbers beside Symbol (1), Initial stop (2), Shares (3), Price (4), Strategy (5) and Date (6)](images/trade-dialog-buy.png "The numbers match the steps below. The panel under the fields shows the trade before you save it.")
 
-1. Open the portfolio and choose **＋ New Trade** (Ctrl+N). The dialog opens on **▲ BUY**; press **B** or **S** to
-   switch sides.
+1. Open the portfolio and choose **＋ New Trade** (Ctrl+N). The dialog opens on **▲ BUY**. (**▼ SHORT** and
+   **▲ COVER** are for short trades; see "Trade a short" below.)
 2. In **Symbol**, type the ticker. Trailhead shows the company name and fetches the current price into **Price**.
 3. In **Initial stop**, enter the stop the chart gives you. It's required: without it there's no R.
 4. Next to **Shares**, click **Use suggested** to fill in the most shares your risk budget allows, rounded down to a
@@ -50,7 +50,7 @@ An add-on is a new lot with its own entry, initial stop, R and ladder; the origi
 Each row is a position. Use the filter above the table to show **Open**, **Closed** or **All** positions, and the
 search box (Ctrl+F) to narrow it to a symbol.
 
-![The positions table with four open positions; NVDA is unfolded to show its buy, two sells and a stop change](images/positions-table.png "Three rows have an amber bar and an action due. NVDA is unfolded. Some columns are hidden here with Columns, so the table fits the page.")
+![The positions table with five open positions; NVDA is unfolded to show its buy, two sells and a stop change](images/positions-table.png "Three rows have an amber bar and an action due. NVDA is unfolded. Some columns are hidden here with Columns, so the table fits the page.")
 
 The columns that matter most while a trade is open:
 
@@ -130,6 +130,69 @@ The sale is recorded with a **Stop-out** badge, so the trade history shows which
 - **Edit a trade:** double-click its row, or select it and press Ctrl+E.
 - **Delete a trade:** select it and press Del, or choose **Delete trade** from the right-click menu. A buy can't be
   deleted while it has sales; delete those first.
+
+## Trade a short
+
+A short makes money when the price falls. Trailhead handles it as the mirror image of a long trade: the initial stop
+sits above the entry, R is the distance up to it, and the ladder's targets step down, 1R below the entry, then 2R,
+and so on. A ladder stop is lowered rather than raised. Everything else in this chapter applies, with "cover" in
+place of "sell".
+
+### Open a short
+
+Enter the short once your broker has filled the short sale.
+
+1. Choose **＋ New Trade** (Ctrl+N) and click **▼ SHORT**, or press **H**.
+2. In **Symbol**, type the ticker.
+3. In **Initial stop**, enter a stop **above** the price. The dialog won't save a stop below it.
+4. Click **Use suggested** next to **Shares**. The size comes from your risk budget, as for a buy, with R measured
+   from the price up to the stop.
+5. In **Price**, type the price you actually got, and fill in the rest as for a buy.
+6. Click **Save trade**.
+
+The position appears with a **SHORT** badge next to its symbol. The panel under the fields shows **Proceeds**, what
+the sale brought in, where a buy shows its cost, and the R levels below the price.
+
+### Read a short in the table
+
+![The INTC short, found with the search box and unfolded: a SHORT badge, a negative market value, the stop above the price and the target below it, then its short sale, a cover and a lowered stop](images/short-position.png "A short is read the other way up: the stop is above the price, the target below it, and the market value is negative.")
+
+- The opening trade is a **▼ SHORT** row and each buy-back a **▲ COVER** row. The arrow shows whether you sold or
+  bought, as it does for BUY and SELL.
+- **Mkt value** is negative: it's what buying the shares back would cost. The portfolio's value nets shorts against
+  longs, while Deployed, Open risk and % port. count a short at its full size.
+- **Stop** is above the price, so its distance is positive. **Next target** is below it.
+- **R now** and the P/L columns are positive when the price has fallen.
+- **Day %** is the stock's own move, so a falling price shows in red even though it's a gain for you. Hover over the
+  cell to see which it is.
+
+### Cover a short
+
+1. Buy to cover at your broker.
+2. Click **Record cover** in the position's Action cell, or right-click the position and choose **Record cover…**. The
+   dialog opens on **▲ COVER** with the lot, the tranche size and the last price filled in.
+3. Change **Price** to what you actually paid, and **Shares** if you covered a different number.
+4. Click **Save trade**.
+
+The rest of the ladder works as for a long position, with short wording:
+
+- **Lower the stop:** the Action cell says *Lower stop → $24.75*. Move the stop at your broker, then click
+  **Confirm stop**.
+- **Stop-out:** the Action cell says *Stop hit — cover N sh*. Click **Record stop-out**, enter the price you paid and
+  click **Record cover**.
+- **Add to the short:** right-click the position and choose **Add to short…**.
+
+> [!NOTE]
+> A portfolio holds a symbol one way at a time. To go from long to short in the same stock, sell the long position
+> first: the dialog won't save a SHORT while you hold the stock long, or a BUY while you hold it short.
+
+A few things work differently in money terms:
+
+- **Dividends:** if a stock goes ex-dividend while you're short, you owe the dividend to the lender. Trailhead
+  proposes it as a negative amount; confirm it as usual, and it lowers the position's P/L.
+- **Linked cash account:** the short sale adds its proceeds to the account and a cover takes its cost out (Chapter 6).
+- **Not tracked:** borrow fees and margin interest, like commissions.
+- **Spin-offs** can't be recorded on a short position (Chapter 7).
 
 ## Open the detail pane
 
