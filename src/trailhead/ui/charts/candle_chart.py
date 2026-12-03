@@ -162,6 +162,11 @@ class TradeMarker:
     text: str = ""
 
 
+def text_height(label: pg.TextItem) -> float:
+    """A level label's height without its text document's empty margin: labels may share margin, not text."""
+    return label.boundingRect().height() - 2 * label.textItem.document().documentMargin()
+
+
 class CandleChart(QWidget):
     """Full chart for the detail pane, or `compact` for the hover peek: candles, the SMA and level lines only (no
     volume, readout, crosshair, R ladder or mouse interaction); the level prices are tags on the price axis so the
@@ -230,7 +235,11 @@ class CandleChart(QWidget):
         self._extra: list = []
         self._tags: list[tuple[float, str, str, str]] = []
         self._edge_tag: tuple[pg.TextItem, bool] | None = None
-        self.price.getViewBox().sigRangeChanged.connect(self._place_edge_tag)
+        self._labelled: list[tuple[int, pg.InfiniteLine]] = []  # (priority, line): 0 stop/target, 1 entry, 2 ladder
+        vb = self.price.getViewBox()
+        vb.sigRangeChanged.connect(self._place_edge_tag)
+        vb.sigRangeChanged.connect(self._declutter)
+        vb.sigResized.connect(self._declutter)
         self.bars: list[Bar] = []
         self.symbol = ""
         self._proxy = None if compact else pg.SignalProxy(self.price.scene().sigMouseMoved, rateLimit=60,
@@ -243,6 +252,7 @@ class CandleChart(QWidget):
                 if pl is not None and it in pl.items:
                     pl.removeItem(it)
         self._extra = []
+        self._labelled = []
         self.candles.set_rows([])
         self.sma_line.setData([], [])
         self.close_line.setData([], [])
@@ -280,6 +290,7 @@ class CandleChart(QWidget):
                                labelOpts=opts)
         line.label.setFont(theme.font("caption", weight=600))
         self._add(line, ignore=ignore)  # stop / target always stay in view
+        self._labelled.append((0 if pill else 1 if not ignore else 2, line))
 
     def set_data(self, symbol: str, bars: list[Bar], levels: ChartLevels | None = None,
                  markers: list[TradeMarker] | None = None, earnings: date | None = None,
@@ -373,6 +384,28 @@ class CandleChart(QWidget):
             self.price.setXRange(max(-1, n - 130), n + 3, padding=0)
             self._show_readout(n - 1)
         self._place_edge_tag()
+        self._declutter()
+
+    # ------------------------------------------------------------------ level labels
+    def _declutter(self, *_args) -> None:
+        """Hide the R-ladder labels that would cover a label already placed or stick out of the plot; their dotted
+        lines stay. Stop, target and entry always keep their labels. All labels sit at the right edge, so only their
+        heights can collide."""
+        if not self._labelled:
+            return
+        vb = self.price.getViewBox()
+        plot = vb.sceneBoundingRect()
+        placed: list[tuple[float, float]] = []  # (top, bottom) in scene pixels
+        for priority, line in sorted(self._labelled, key=lambda pl: pl[0]):
+            y = vb.mapViewToScene(QPointF(0, line.value())).y()
+            h = text_height(line.label)
+            top, bottom = y - h / 2, y + h / 2
+            fits = plot.top() <= top and bottom <= plot.bottom()
+            clear = all(bottom <= t or top >= b for t, b in placed)
+            show = priority < 2 or (fits and clear)
+            line.label.setVisible(show)
+            if show:
+                placed.append((top, bottom))
 
     # ------------------------------------------------------------------ far-away entry
     def _entry_edge_tag(self, entry: Decimal, name: str, last: Decimal | None) -> None:

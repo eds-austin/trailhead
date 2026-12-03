@@ -39,16 +39,17 @@ class LadderCard(QFrame):
         v = QVBoxLayout(self)
         v.setContentsMargins(tokens.SPACE[3], tokens.SPACE[3], tokens.SPACE[3], tokens.SPACE[3])
         v.setSpacing(tokens.SPACE[1] + 2)
+        # Two lines: on one, the header is wider than the card column (fixed in DetailPane) and gets cut off.
         head = QHBoxLayout()
         t = QLabel(f"Lot #{lot.no}")
         t.setFont(theme.font("body_strong"))
         head.addWidget(t)
+        head.addWidget(label(fmt.short_date(lot.entry_date), role="muted", font_token="num"))
         head.addStretch(1)
         head.addWidget(label(f"{lot.exit_plan} · R {fmt.price(lot.r)}", role="muted", font_token="num"))
         v.addLayout(head)
-        # on a line of its own: beside the lot number it made the card wider than the pane, clipping its right side
-        v.addWidget(label(f"{fmt.short_date(lot.entry_date)} · {fmt.shares(lv.remaining)}/{fmt.shares(lot.shares)}"
-                          f" sh @ {fmt.price(lot.entry)}", role="muted", font_token="num"))
+        v.addWidget(label(f"{fmt.shares(lv.remaining)}/{fmt.shares(lot.shares)} sh @ {fmt.price(lot.entry)}",
+                          role="muted", font_token="num"))
 
         pills = QHBoxLayout()
         pills.setSpacing(tokens.SPACE[2])
