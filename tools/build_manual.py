@@ -4,7 +4,9 @@
     uv run python tools/build_manual.py out.html
 
 Chapters are the Markdown files in docs/user, in file-name order. `> [!NOTE]` and `> [!WARNING]` blockquotes become
-callout boxes with an icon and a label (never colour alone). Colours, sizes and radii come from the app's design
+callout boxes with an icon and a label (never colour alone). An image on a line of its own,
+`![alt text](images/name.png "Caption")`, becomes a figure: the 2× PNG from tools/screenshots.py is embedded as WebP
+and shown at half its pixel size, with the caption under it. Colours, sizes and radii come from the app's design
 tokens; Inter and JetBrains Mono are embedded as WOFF2, subset to the characters the manual uses. Dev dependencies
 only (markdown-it-py, fonttools[woff]); the app doesn't need them.
 """
@@ -76,9 +78,47 @@ def callouts(md_text: str, md: MarkdownIt) -> str:
     return "\n".join(out)
 
 
+FIGURE = re.compile(r'^!\[([^\]]*)\]\(([^)\s]+)(?:\s+"([^"]*)")?\)\s*$')
+WEBP_QUALITY = 90  # lossy, but text in 2× screenshots stays sharp; about half the size of the PNG
+
+
+def embed_image(path: Path) -> tuple[str, int, int]:
+    """`path` as a WebP data URI, with its size in CSS pixels (the screenshots are taken at 2×)."""
+    from PySide6.QtCore import QBuffer, QByteArray, QIODevice
+    from PySide6.QtGui import QImage
+
+    img = QImage(str(path))
+    if img.isNull():
+        raise SystemExit(f"Can't read image {path}")
+    data = QByteArray()
+    buf = QBuffer(data)
+    buf.open(QIODevice.OpenModeFlag.WriteOnly)
+    if not img.save(buf, "WEBP", WEBP_QUALITY):
+        raise SystemExit(f"Can't encode {path} as WebP")
+    return f"data:image/webp;base64,{base64.b64encode(bytes(data)).decode()}", img.width() // 2, img.height() // 2
+
+
+def figures(md_text: str, md: MarkdownIt) -> str:
+    """Turn images on a line of their own into embedded <figure>s with the title as caption."""
+    out = []
+    for line in md_text.split("\n"):
+        m = FIGURE.match(line)
+        if not m:
+            out.append(line)
+            continue
+        alt, src, caption = m.groups()
+        if not alt:
+            raise SystemExit(f"Image {src} has no alt text")
+        uri, w, h = embed_image(DOCS / src)
+        cap = f"<figcaption>{md.renderInline(caption)}</figcaption>" if caption else ""
+        out += ["", f'<figure><img src="{uri}" alt="{html.escape(alt)}" width="{w}" height="{h}" loading="lazy">'
+                f"{cap}</figure>", ""]
+    return "\n".join(out)
+
+
 def render_chapter(n: int, path: Path, md: MarkdownIt) -> tuple[str, list[tuple[int, str, str]]]:
     """HTML for one chapter, its headings given ids (prefixed by the chapter) for the table of contents."""
-    text = callouts(path.read_text(), md)
+    text = callouts(figures(path.read_text(), md), md)
     tokens_ = md.parse(text)
     toc: list[tuple[int, str, str]] = []
     seen: set[str] = set()
@@ -115,6 +155,22 @@ def font_faces(text: str) -> str:
         rules.append(f"@font-face{{font-family:'{family}';font-weight:{weight};font-style:normal;"
                      f"src:url(data:font/woff2;base64,{data}) format('woff2');}}")
     return "\n".join(rules)
+
+
+ZOOM_JS = """<script>
+// Click a screenshot to see it at full size; click again or press Escape to close.
+document.addEventListener("click", e => {
+  const open = document.querySelector(".zoom");
+  if (open) { open.remove(); return; }
+  if (e.target.matches("figure img")) {
+    const z = document.createElement("div");
+    z.className = "zoom";
+    z.innerHTML = `<img src="${e.target.src}" alt="${e.target.alt}">`;
+    document.body.append(z);
+  }
+});
+document.addEventListener("keydown", e => { if (e.key === "Escape") document.querySelector(".zoom")?.remove(); });
+</script>"""
 
 
 def css() -> str:
@@ -186,6 +242,14 @@ blockquote p:last-child {{ margin: 0; }}
 .callout.info .callout-head {{ color: {p.info}; }}
 .callout.warning .callout-head {{ color: {p.warning}; }}
 .callout p:last-child {{ margin-bottom: 0; }}
+figure {{ margin: 0 0 {s[5]}px; }}
+figure img {{ display: block; max-width: 100%; height: auto; border: 1px solid {p.border};
+  border-radius: {r['lg']}px; }}
+figure img {{ cursor: zoom-in; }}
+.zoom {{ position: fixed; inset: 0; z-index: 10; display: flex; align-items: center; justify-content: center;
+  padding: {s[6]}px; background: {tint(p.bg, 0.92)}; cursor: zoom-out; }}
+.zoom img {{ max-width: 100%; max-height: 100%; border: 1px solid {p.border}; border-radius: {r['lg']}px; }}
+figcaption {{ margin-top: {s[2]}px; color: {p.text_muted}; font-size: {t['body']}px; }}
 footer {{ max-width: 820px; margin: 0 auto; color: {p.text_faint}; font-size: {t['caption']}px; }}
 @media (max-width: 900px) {{
   .layout {{ grid-template-columns: 1fr; }}
@@ -243,6 +307,7 @@ def build(out: Path) -> Path:
 </footer>
 </main>
 </div>
+{ZOOM_JS}
 </body>
 </html>
 """

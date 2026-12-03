@@ -85,6 +85,7 @@ def market(r: Repos, sym: str, name: str, sector: str, anchors, last_pct: float 
 
 
 def main(out: Path) -> None:
+    rng.seed(7)  # the same data on every call, not only the first in a process
     out.unlink(missing_ok=True)
     r = Repos.open(connect(out))
     r.settings.set("market.provider", "yfinance")
