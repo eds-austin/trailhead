@@ -14,31 +14,50 @@ A Long-term Holdings portfolio has no max amount, no risk per trade and no R. In
 Stops and targets are optional. Set them if you want a warning when a holding falls or rises to a level, and leave
 them blank otherwise.
 
-## Adding a holding
+## Add a holding
 
-Choose **＋ New Trade** (Ctrl+N) and fill in:
+Enter each holding once with the date and price you bought it at, even if that was decades ago. Trailhead keeps the
+price you paid and asks about any stock splits since then (Chapter 7).
 
-- **Symbol** and **Date**.
-- **Investment type**: Equity, ETF, Income (REITs, bond funds, preferreds and the like), Precious metals or Other.
-  The type groups your holdings in the allocation card and the table.
-- **Shares** and **Price**.
-- **Stop** and **Target**, if you want them.
+![The New trade dialog in a Long-term Holdings portfolio, buying 10 more shares of VTI at 318.95; the panel shows the cost and the new average cost](images/holding-dialog.png "Buying more of a holding: the panel under the fields shows the cost, the new share count and the new average cost.")
 
-You can enter a holding you've owned for decades. Trailhead keeps the price you paid and asks about any stock splits
-since then (Chapter 7).
+1. Open the portfolio and choose **＋ New Trade** (Ctrl+N).
+2. Fill in **Symbol** and **Date**.
+3. Choose the **Investment type**: Equity, ETF, Income (REITs, bond funds, preferreds and the like), Precious metals or
+   Other. The type groups your holdings in the allocation card and the table.
+4. Fill in **Shares** and **Price**. The price is filled in with the last quote; change it to what you paid.
+5. If you want a warning at a level, fill in **Stop** and **Target**.
+6. Click **Buy**.
 
-To buy more or sell part of a holding, right-click it and choose **Buy more…** or **Sell…**. Each buy is a separate
-lot; a sale is taken from the oldest lots first. When selling, the **All** link next to Shares (for example **All
-150**) fills in everything you hold.
+### Buy more or sell part of a holding
 
-### Precious metals
+1. Right-click the holding and choose **Buy more…** or **Sell…**.
+2. Fill in the shares and price. When selling, the **All** link next to Shares (for example **All 150**) fills in
+   everything you hold.
+3. Click **Buy** or **Sell**.
 
-For physical gold, silver, platinum or palladium, choose **Precious metals** as the type and **Bullion (oz)** under
-**Held as**. Enter the troy ounces of pure metal and the price you paid per ounce, premium included. Trailhead values
-the holding at the metal's front-month futures price, which tracks the spot price closely. A metals ETF or a mining
-stock is an ordinary ticker: choose **Ticker symbol** instead.
+Each buy is a separate lot; a sale is taken from the oldest lots first.
 
-## Reading the portfolio
+### Add precious metals
+
+For physical gold, silver, platinum or palladium:
+
+1. In the New trade dialog, choose **Precious metals** as the **Investment type**.
+2. Under **Held as**, choose **Bullion (oz)**.
+3. Enter the troy ounces of pure metal in **Shares**, and the price you paid per ounce, premium included.
+
+Trailhead values the holding at the metal's front-month futures price, which tracks the spot price closely. A metals
+ETF or a mining stock is an ordinary ticker: choose **Ticker symbol** under Held as instead.
+
+### Set a stop or target
+
+1. Right-click the holding and choose **Set stop & target…**.
+2. Enter a **Stop**, a **Target** or both, and click **Save**. Leave a field empty to remove it.
+
+When a holding reaches its stop or target, its status changes to **STOP HIT** or **TARGET HIT** and the Action column
+offers **Record sell**. Nothing else happens: Trailhead won't sell a long-term holding for you, or nag you to.
+
+## Read the portfolio
 
 The summary cards cover both halves of the picture:
 
@@ -53,46 +72,61 @@ The summary cards cover both halves of the picture:
 Beside them, **Allocation by type** shows how your value splits between equities, income investments, metals and the
 rest.
 
+![The holdings table with KO unfolded: its buy and three dividend payments, with columns from Type to Next div](images/holdings-table.png "KO unfolded to show its buy and the dividends it paid. Some columns are hidden here with Columns, so the table fits the page.")
+
 In the table, each holding shows its shares, average cost, value and share of the portfolio, unrealized P/L,
 dividends, total return in dollars and percent, yield, yield on cost, income per year and the next dividend date. A
 **~** before a date means the company hasn't announced it yet and Trailhead has projected it from the payment
 history.
 
-Unfold a holding to see its history: buys, sales, reinvested dividends (**▲ DRIP**), dividends received, and any
-splits or spin-offs.
-
-When a holding reaches its stop or target, its status changes to **STOP HIT** or **TARGET HIT** and the Action column
-offers **Record sell**. Nothing else happens: Trailhead won't sell a long-term holding for you, or nag you to.
+Unfold a holding to see its history: buys, sales, reinvested dividends (**▲ DRIP**), dividends received (**◆ DIV**),
+and any splits or spin-offs.
 
 ## Dividends
 
 Trailhead downloads each holding's dividend history with its prices. When a dividend's ex-date passes while you hold
-the stock, it proposes the payment: the shares you held the day before the ex-date times the amount per share.
+the stock, it proposes the payment: the shares you held the day before the ex-date times the amount per share. Nothing
+is recorded until you confirm it.
 
-A proposed dividend shows as **Confirm div** in the Action column, and in **Needs attention** on the Dashboard. Click
-it to check the amount and the date it arrived, then confirm. You can change the amount if your broker paid something
-different, for example after withholding tax.
+### Confirm a dividend
 
-> [!NOTE]
-> Nothing is recorded until you confirm it. A proposal you don't recognize can be dismissed under **Data ▸ Pending
-> dividends…**, which also lists every pending dividend in every portfolio in one place.
+A proposed dividend shows as **Confirm div** in the Action column, and in **Needs attention** on the Dashboard.
 
-### Reinvesting
+![The KO dividend dialog: 150 shares times 0.51 per share, an amount of 76.50, the Received on date, and the Reinvest this dividend (DRIP) box unticked](images/confirm-dividend.png "The proposal shows how it was worked out. Change the amount if your broker paid something different.")
 
-If your broker reinvests a holding's dividends, tick **Reinvest this dividend (DRIP)** when you confirm it, and enter
-the shares bought and their price. Trailhead records the dividend and adds the new shares to the holding as a buy.
-Reinvested shares count in your cost basis but not in the money you've put in, so total return isn't inflated by
-your own dividends.
+1. Click **Confirm div** in the holding's Action column.
+2. Check the **Amount** against your statement, and change it if your broker paid something different, for example
+   after withholding tax.
+3. Set **Received on** to the date the money arrived.
+4. Click **Confirm dividend**.
 
-### Dividends Trailhead doesn't know about
+If a holding has several dividends waiting, Trailhead asks about each in turn.
+
+### Reinvest a dividend
+
+If your broker reinvests a holding's dividends:
+
+1. In the dividend dialog, tick **Reinvest this dividend (DRIP)**.
+2. Enter the **Shares received** and the **Price per share**.
+3. Click **Confirm dividend**.
+
+Trailhead records the dividend and adds the new shares to the holding as a buy. Reinvested shares count in your cost
+basis but not in the money you've put in, so total return isn't inflated by your own dividends.
+
+### Review or dismiss pending dividends
+
+**Data ▸ Pending dividends…** lists every pending dividend in every portfolio in one place. A proposal you don't
+recognize, for example one for shares you'd already sold elsewhere, can be dismissed there with **Dismiss**.
+
+### Record a dividend Trailhead doesn't know about
 
 To record a dividend that isn't proposed, such as a special distribution, right-click the holding and choose
-**Record dividend…**, or use **Data ▸ Manual dividend…**.
+**Record dividend…**, or use **Data ▸ Manual dividend…**. Enter the amount and dates and confirm.
 
 Dividends work the same way in Stock Trading portfolios: they're proposed, you confirm them, and they count toward the
 position's total P/L. Reinvesting is only offered for long-term holdings.
 
-## The detail pane
+## Open the detail pane
 
 Double-click a holding, or press Ctrl+J, for its chart and a summary card. The chart shows the candles with your
 average cost, any stop or target, every buy, sale and reinvested dividend, and the dividend ex-dates. The card shows

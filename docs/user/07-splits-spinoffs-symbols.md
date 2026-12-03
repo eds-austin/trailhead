@@ -15,24 +15,38 @@ Trailhead never fixes this silently. It finds the event in Yahoo's records and a
 ## Stock splits
 
 When Yahoo lists a split on a stock you held at the time, Trailhead tells you three ways: a toast, a count in the
-**Data ▸ Stock splits** menu item, and, for long-term holdings, a **Split 50-for-1?** button in the Action column.
-Open **Data ▸ Stock splits…**, or **Stock splits…** from the position's right-click menu, to review it. You have two
-answers:
+**Data ▸ Stock splits** menu item (for example **Stock splits (1 to review)…**), and, in the position's Action column,
+**Split 3-for-1?** with a **Review split** button.
 
-- **Apply**: you entered your earlier trades in the shares and prices you actually traded. Trailhead shows them in
-  post-split terms, so they match today's prices: 6 shares at $2,034.50 become 300 at $40.69, for the same cost.
-  Stops and targets are converted the same way.
-- **Already in my numbers**: you entered your trades already adjusted for the split, as many brokers show them.
-  Trailhead leaves them as they are.
+### Review a split
+
+![The Stock splits dialog with one split to review: SCHD in the Retirement portfolio, 3-for-1 on 2024-10-11, held then 800 shares becoming 2,400, with Apply and Already in my numbers buttons](images/splits-dialog.png "A split to review. Recorded decisions appear under Recorded, each with an Undo.")
+
+1. Choose **Data ▸ Stock splits…**, click **Review split** in the Action column, or choose **Stock splits…** from the
+   position's right-click menu.
+2. For each split under **To review**, choose one answer:
+   - **Apply**: you entered your earlier trades in the shares and prices you actually traded. Trailhead shows them in
+     post-split terms, so they match today's prices: 6 shares at $2,034.50 become 300 at $40.69, for the same cost.
+     Stops and targets are converted the same way.
+   - **Already in my numbers**: you entered your trades already adjusted for the split, as many brokers show them.
+     Trailhead leaves them as they are.
+3. Click **Done**.
 
 Either way, your trades are stored as you typed them. Applying a split changes how they're shown and calculated, not
-what's saved, so it can be undone: the **Recorded** list in the same dialog has an **Undo** for each decision. A
-trade's tooltip shows what you originally entered.
+what's saved, so it can be undone: each decision under **Recorded** in the same dialog has an **Undo**. A trade's
+tooltip shows what you originally entered.
 
 In Long-term Holdings, an applied split appears as a **⇄ SPLIT** row in the holding's history.
 
 A sale dated before a split is typed the way it happened, in that day's shares and prices: both trade dialogs convert
 it to today's shares for you.
+
+### Record a split Yahoo doesn't list
+
+1. Choose **Data ▸ Stock splits…** and click **Record split…**.
+2. Choose the **Portfolio** and enter the **Symbol** and the **Effective date**.
+3. Enter the ratio as **New shares** for **old shares**: 3 for 1 in a 3-for-1 split.
+4. Tick **Apply it** if your earlier trades are in pre-split shares, and click **Record split**.
 
 ## Spin-offs
 
@@ -43,15 +57,17 @@ in FDX and some shares of the new company, FDXF.
 Yahoo records a spin-off as a split with an odd ratio, such as **1.241-for-1**. Trailhead flags those as **probably a
 spin-off**, because applying one as a split would be wrong: your share count didn't change.
 
-To record it, click **Record spin-off…** in the split review, or **Spin-off Jun 1?** in a long-term holding's Action
-column, or choose **Record spin-off…** from the position's right-click menu. Enter:
+### Record a spin-off
 
-- **New symbol**: the spun-off company's ticker. **Find symbol…** searches by name.
-- **Ex-date**: filled in from Yahoo's record.
-- **Shares received**: from your brokerage statement.
-- **Cost moved %**: the share of your cost basis that moves to the new company. Trailhead fills it in from Yahoo's
-  price adjustment (1.241-for-1 means 19.42%). The company's tax notice, Form 8937, or your broker's cost-basis page
-  may give a more exact figure.
+1. Click **Record spin-off…** in the split review, or **Record spin-off** in the position's Action column (where it
+   reads, for example, **Spin-off Jun 1?**), or choose **Record spin-off…** from the position's right-click menu.
+2. In **New symbol**, enter the spun-off company's ticker. **Find symbol…** searches by name.
+3. Check the **Ex-date**, filled in from Yahoo's record.
+4. Enter the **Shares received**, from your brokerage statement.
+5. Check **Cost moved %**: the share of your cost basis that moves to the new company. Trailhead fills it in from
+   Yahoo's price adjustment (1.241-for-1 means 19.42%). The company's tax notice, Form 8937, or your broker's
+   cost-basis page may give a more exact figure.
+6. Click **Record spin-off**.
 
 Trailhead then adds the new shares to the same portfolio as a lot dated on the ex-date, marked **▲ SPIN-OFF**, and
 moves the cost. Your total value and total return don't jump on the day: the value has moved from one holding to two.
@@ -78,17 +94,23 @@ did. If you'd already raised the parent's stop, the new lot gets a matching stop
 > The new lot's ladder starts on the ex-date. If its price is already above 1R, it suggests selling the first
 > quarter, even though you already took that profit on the parent.
 
-To take a spin-off back, right-click the ⑂ spin-off row (Long-term) or the parent position (Stock Trading) and choose
-**Undo spin-off of …**. Trailhead refuses while the new shares have sales; delete those first.
+### Undo a spin-off
+
+Right-click the **⑂ SPIN-OFF** row (Long-term) or the parent position (Stock Trading) and choose **Undo spin-off of
+…**. Trailhead refuses while the new shares have sales; delete those first.
 
 Cash paid in place of fractional shares isn't recorded.
 
-## Symbol changes
+## Change a symbol
 
-When a company changes its ticker, or Yahoo spells it differently from your broker, right-click the position and
-choose **Change symbol…**. Search for the new symbol by ticker or company name and choose it. Trailhead renames it in
-every trade, dividend and alert, in every portfolio, keeps any sector you set by hand, and fetches prices under the
-new name.
+When a company changes its ticker, or Yahoo spells it differently from your broker:
+
+1. Right-click the position and choose **Change symbol…**.
+2. Type the new symbol or the company name and click **Search**.
+3. Pick the right match and click **Use symbol**.
+
+Trailhead renames it in every trade, dividend and alert, in every portfolio, keeps any sector you set by hand, and
+fetches prices under the new name.
 
 The same dialog opens when you double-click a **No price** badge (Chapter 2).
 

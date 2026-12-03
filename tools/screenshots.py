@@ -143,15 +143,19 @@ TABLE_WINDOW_WIDTH = 1150  # with the sidebar collapsed, the table is about 1,05
 ACTION_WIDTH = 200
 
 
-def trimmed_table(s: Session, tab) -> None:
+def trimmed_table(s: Session, tab, keep: set[str] = TABLE_COLUMNS, columns=None) -> None:
     """Show only the columns the chapter talks about, as a user would with Columns, in a narrower window, so the
-    table's text is still readable at the manual's text width."""
-    from trailhead.portfolio_types.stock_trading.table_model import COLUMNS
+    table's text is still readable at the manual's text width. `columns`: the tab's COLUMNS (Stock Trading's by
+    default)."""
+    if columns is None:
+        from trailhead.portfolio_types.stock_trading.table_model import COLUMNS
+
+        columns = COLUMNS
 
     s.win.sidebar.set_collapsed(True)
     s.win.resize(TABLE_WINDOW_WIDTH, s.win.height())
-    for i, col in enumerate(COLUMNS):
-        tab.view.setColumnHidden(i, col.key not in TABLE_COLUMNS)
+    for i, col in enumerate(columns):
+        tab.view.setColumnHidden(i, col.key not in keep)
         if col.key == "action":
             tab.view.header().resizeSection(i, ACTION_WIDTH)
     settle()
@@ -362,6 +366,168 @@ def performance_view(s: Session) -> None:
     panel = tab.splitter.widget(0)
     top = within(perf.viewport(), panel).top()
     save(grab(panel, QRect(0, 0, panel.width(), top + bottom + 8)), "performance-view")
+
+
+# ---------------------------------------------------------------------------------------------- chapter 5
+HOLDING_COLUMNS = {"symbol", "type", "shares", "mkt_value", "dividends", "total", "total_pct", "yoc", "income",
+                   "next_div"}
+
+
+@shot("holding-dialog")
+def holding_dialog(s: Session) -> None:
+    """New trade in a Long-term Holdings portfolio: buying more of a holding, whose type is filled in."""
+    from trailhead.ui.dialogs.holding_trade_dialog import HoldingTradeDialog
+
+    tab = s.portfolio(sample_data.LONG_TERM)
+    dlg = HoldingTradeDialog(s.ctx, tab.portfolio, tab.snapshot, parent=s.win)
+    dlg.show()
+    dlg.symbol.setText("VTI")
+    dlg.symbol.editingFinished.emit()
+    settle()
+    dlg.shares.set_value(D(10), 0)
+    settle()
+    dlg.symbol.clearFocus()
+    dlg.price.deselect()
+    settle()
+    save(grab(dlg), "holding-dialog")
+    dlg.reject()
+
+
+@shot("holdings-table")
+def holdings_table(s: Session) -> None:
+    """The holdings table with KO unfolded: its buy and the dividends it paid."""
+    from trailhead.portfolio_types.long_term.table_model import COLUMNS as LT_COLUMNS
+
+    tab = s.portfolio(sample_data.LONG_TERM)
+    trimmed_table(s, tab, HOLDING_COLUMNS, LT_COLUMNS)
+    ko = row_of(tab, "KO")
+    tab.view.expand(ko)
+    settle()
+    last = idx = tab.view.indexAt(QPoint(1, 1))
+    while idx.isValid():
+        last, idx = idx, tab.view.indexBelow(idx)
+    panel = tab.view.parentWidget().parentWidget()  # view → its stack → the table panel
+    top = within(tab.view.viewport(), panel).top()
+    save(grab(panel, QRect(0, 0, panel.width(), top + tab.view.visualRect(last).bottom() + 8)), "holdings-table")
+
+
+@shot("confirm-dividend")
+def confirm_dividend(s: Session) -> None:
+    """Confirming a proposed dividend. The sample data has none pending, so this shot adds one for KO."""
+    from datetime import date
+
+    from trailhead.core.models import Dividend
+    from trailhead.ui.dialogs.confirm_dividend_dialog import ConfirmDividendDialog
+
+    s.ctx.repos.market.upsert_dividends([Dividend("KO", date(2026, 11, 27), D("0.51"), "yfinance",
+                                                  date(2026, 12, 15))])
+    tab = s.portfolio(sample_data.LONG_TERM)
+    tab.reload()
+    settle()
+    h = next(h for h in tab.snapshot.holdings if h.symbol == "KO")
+    (proposal, *_) = tab.model.pending_divs[h.key]
+    dlg = ConfirmDividendDialog(s.ctx, tab.portfolio, h, proposal, parent=s.win)
+    dlg.show()
+    settle()
+    save(grab(dlg), "confirm-dividend")
+    dlg.reject()
+
+
+# ---------------------------------------------------------------------------------------------- chapter 6
+CASH_COLUMNS = {"name", "kind", "linked", "apy", "balance", "interest", "true_up", "action"}
+
+
+@shot("cash-account-dialog")
+def cash_account_dialog(s: Session) -> None:
+    """New cash account, filled in for a savings account."""
+    from trailhead.ui.dialogs.cash_account_dialogs import CashAccountDialog
+
+    tab = s.portfolio(sample_data.CASH)
+    dlg = CashAccountDialog(s.ctx, tab.portfolio, parent=s.win)
+    dlg.show()
+    dlg.name.setText("Joint savings")
+    dlg.institution.setText("Credit union")
+    dlg.apy.set_value(D("3.75"))
+    dlg.balance.set_value(D(12000))
+    settle()
+    dlg.name.clearFocus()
+    settle()
+    save(grab(dlg), "cash-account-dialog")
+    dlg.reject()
+
+
+@shot("cash-table")
+def cash_table(s: Session) -> None:
+    """The accounts table with the savings account unfolded: its ledger, with the linked portfolio's trades."""
+    from trailhead.portfolio_types.cash.table_model import COLUMNS as CASH_TABLE
+
+    tab = s.portfolio(sample_data.CASH)
+    trimmed_table(s, tab, CASH_COLUMNS, CASH_TABLE)
+    tab.view.expand(tab.model.index(0, 0))
+    settle()
+    rows, idx = [], tab.view.indexAt(QPoint(1, 1))
+    while idx.isValid():
+        rows.append(idx)
+        idx = tab.view.indexBelow(idx)
+    last = rows[min(len(rows), 9) - 1]  # the account and its newest entries; the ledger runs on below
+    panel = tab.view.parentWidget().parentWidget()
+    top = within(tab.view.viewport(), panel).top()
+    save(grab(panel, QRect(0, 0, panel.width(), top + tab.view.visualRect(last).bottom() + 8)), "cash-table")
+
+
+@shot("true-up-dialog")
+def true_up_dialog(s: Session) -> None:
+    """True up, with the bank's balance a little above Trailhead's."""
+    from trailhead.ui.dialogs.cash_account_dialogs import TrueUpDialog
+
+    tab = s.portfolio(sample_data.CASH)
+    v = tab.snapshot.accounts[0]
+    dlg = TrueUpDialog(s.ctx, tab.portfolio, v, parent=s.win)
+    dlg.show()
+    dlg.actual.set_value(v.balance_on(sample_data.TODAY) + D("6.42"))
+    settle()
+    dlg.actual.clearFocus()
+    settle()
+    save(grab(dlg), "true-up-dialog")
+    dlg.reject()
+
+
+# ---------------------------------------------------------------------------------------------- chapter 7
+@shot("splits-dialog")
+def splits_dialog(s: Session) -> None:
+    """Stock splits with one to review: SCHD's 3-for-1 split of October 2024 (a real one), while the sample
+    Retirement portfolio held it. The sample data has no splits, so this shot adds Yahoo's record of it."""
+    from datetime import date
+
+    from trailhead.ui.dialogs.splits_dialog import SplitsDialog
+
+    s.ctx.repos.splits.upsert_market([("SCHD", date(2024, 10, 11), D(3), "yfinance")])
+    s.portfolio(sample_data.LONG_TERM)
+    dlg = SplitsDialog(s.ctx, parent=s.win)
+    dlg.show()
+    settle()
+    save(grab(dlg), "splits-dialog")
+    dlg.reject()
+
+
+# ---------------------------------------------------------------------------------------------- chapter 8
+@shot("settings-dialog")
+def settings_dialog(s: Session) -> None:
+    """Settings at their defaults, with backups going to a NAS share. Without that, the folder would show the shot's
+    temporary path, and the placeholder the real home folder."""
+    from trailhead.ui.dialogs.settings_dialog import SettingsDialog
+
+    st = s.ctx.repos.settings
+    st.set("backup.dir", "/mnt/nas/Trailhead Backups")
+    # The session runs offline and without notifications; show the defaults a user sees. The dialog is only shown
+    # and cancelled, so nothing goes online.
+    st.set("market.provider", "yfinance")
+    st.set("alerts.desktop", True)
+    dlg = SettingsDialog(s.ctx, parent=s.win)
+    dlg.show()
+    settle()
+    save(grab(dlg), "settings-dialog")
+    dlg.reject()
 
 
 def main() -> None:
