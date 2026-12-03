@@ -751,8 +751,9 @@ class DashboardPage(QWidget):
             items, names = agg.sector_allocation(self.rows)
             self.alloc_sub.setText(f"Holdings in {', '.join(names)}" if names else "No open holdings")
         else:
-            items = sorted(((r.portfolio.name, r.value) for r in self.rows if r.value > 0),
-                           key=lambda x: x[1], reverse=True)
+            # by size: a portfolio's shorts count positive (DashboardSummary.gross), like the sector view
+            sizes = ((r.portfolio.name, r.gross if r.gross is not None else r.value) for r in self.rows)
+            items = sorted(((n, v) for n, v in sizes if v > 0), key=lambda x: x[1], reverse=True)
             self.alloc_sub.setText(f"{fmt.money(self.total.value)} across {self.total.count} "
                                    f"portfolio{'s' if self.total.count != 1 else ''}")
         whole = sum((v for _, v in items), Decimal(0))

@@ -10,7 +10,7 @@ from decimal import Decimal
 from ...core.models import StopChange, StopReason
 from ...core.positions import Lot
 from ...core.price_basis import PriceBasis
-from ...core.r_engine import ActionKind, StopStep, ladder_stop_steps, steps_to_record
+from ...core.r_engine import ActionKind, StopStep, beyond, ladder_stop_steps, steps_to_record
 from ...core.snapshot import PositionView
 from ...data.repo import Repos
 
@@ -53,7 +53,7 @@ def raise_plans(pv: PositionView, today: date, lot_id: int | None = None) -> lis
         steps: list[StopStep] = []
         if lot is not None:
             last = max((x.effective_date for x in lot.stops), default=None)
-            steps = steps_to_record(ladder_steps(pv, lot, today), lot.current_stop, last)
+            steps = steps_to_record(ladder_steps(pv, lot, today), lot.current_stop, last, lot.direction)
         if not steps or steps[-1].stop != a.price:
             steps = [StopStep(today, a.price, a.milestone or "")]
         out.append(RaisePlan(a.lot_id, steps))
@@ -131,8 +131,9 @@ def stop_history(pv: PositionView, today: date, lot_id: int | None = None) -> St
         manual = [x for x in lot.stops if x.reason != StopReason.LADDER_CONFIRMED]
         latest = max(manual, key=lambda x: (x.effective_date, x.id or 0), default=None)
         base = latest.stop if latest else lot.initial_stop
-        new = steps_to_record(ladder_steps(pv, lot, today), base, latest.effective_date if latest else None)
-        if (new[-1].stop if new else base) < lot.current_stop:
+        new = steps_to_record(ladder_steps(pv, lot, today), base, latest.effective_date if latest else None,
+                              lot.direction)
+        if beyond(lot.direction, lot.current_stop, new[-1].stop if new else base):  # a tighter stop is recorded
             out.held.append(lot)
             continue
         if [(x.effective_date, x.stop) for x in old] != [(x.date, x.stop) for x in new]:

@@ -34,7 +34,7 @@ def pl_curve(basis: PriceBasis, cash_events: Sequence[CashEvent], closes: Mappin
     Unrealized uses each day's close (carried forward; a symbol with no close yet is valued at cost). On `end`,
     `last_prices` override the close. With `start`, values are rebased so the curve shows P/L earned within the
     period (first point = 0). Spin-offs move cost out of a parent on the ex-date; the new company's lot is a BUY
-    that day."""
+    that day. A short's shares and cost count negative, so its value is negative and its P/L is entry − price."""
     trades = basis.trades()
     basis_cuts = basis.basis_cuts()
     if not trades:
@@ -64,14 +64,15 @@ def pl_curve(basis: PriceBasis, cash_events: Sequence[CashEvent], closes: Mappin
             cost[c.symbol] -= c.amount
             cut_entry[c.lot_id] += c.per_share
         for t in by_day.get(d, ()):
+            q = t.sign * t.shares  # signed: a short holds negative shares
             if t.side == Side.BUY:
-                shares[t.symbol] += t.shares
-                cost[t.symbol] += t.shares * t.price
+                shares[t.symbol] += q
+                cost[t.symbol] += q * t.price
             else:
                 e = entry.get(t.lot_id, t.price) - cut_entry[t.lot_id]  # type: ignore[index]
-                shares[t.symbol] -= t.shares
-                cost[t.symbol] -= t.shares * e
-                realized += t.shares * (t.price - e)
+                shares[t.symbol] -= q
+                cost[t.symbol] -= q * e
+                realized += q * (t.price - e)
         dividends += divs_by_day.get(d, ZERO)
         for sym in shares:
             c = closes.get(sym, {}).get(d)
@@ -84,7 +85,7 @@ def pl_curve(basis: PriceBasis, cash_events: Sequence[CashEvent], closes: Mappin
         mv = ZERO
         open_cost = ZERO
         for sym, q in shares.items():
-            if q <= 0:
+            if q == 0:
                 continue
             px = last_close.get(sym)
             mv += q * px if px is not None else cost[sym]

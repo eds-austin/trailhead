@@ -32,7 +32,7 @@ class Flow:
 
     date: date
     amount: Decimal
-    kind: str  # a CashTxnKind value, or SELL / BUY / DIVIDEND for linked-portfolio flows
+    kind: str  # a CashTxnKind value, or SELL / BUY / SHORT / COVER / DIVIDEND for linked-portfolio flows
     txn: CashTxn | None = None
     source: str | None = None
     label: str = ""

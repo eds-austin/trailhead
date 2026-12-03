@@ -34,7 +34,8 @@ def build_summary(snap: PortfolioSnapshot, curve: Sequence[PLPoint], period: Per
         open_risk_pct=risk_pct if open_pos else None,
         open_risk_warn=risk_pct is not None and risk_pct > open_risk_warn,
         pl_curve=[(p.date, p.total) for p in curve],
-        holdings=[Holding(pv.symbol, pv.market_value, pv.day_change, pv.day_pct, pv.market.sector)
+        gross=snap.gross_value,
+        holdings=[Holding(pv.symbol, pv.exposure, pv.day_change, pv.day_pct, pv.market.sector)
                   for pv in open_pos],
         attention=list(attention),
     )

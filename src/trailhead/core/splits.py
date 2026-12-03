@@ -96,11 +96,12 @@ def looks_like_spinoff(ratio: Decimal) -> bool:
 
 
 def _held(trades: Iterable[Trade], symbol: str, at_end_of: date) -> Decimal:
+    """Shares held at the end of the day, long or short: a split changes a short's borrowed shares too."""
     total = ZERO
     for t in trades:
         if t.symbol == symbol and t.trade_date <= at_end_of:
-            total += t.shares if t.side == Side.BUY else -t.shares
-    return max(total, ZERO)
+            total += t.sign * (t.shares if t.side == Side.BUY else -t.shares)
+    return abs(total)
 
 
 def pending_splits(trades: Sequence[Trade], market: Iterable[Split], recorded: Sequence[Split],

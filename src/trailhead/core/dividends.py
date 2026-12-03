@@ -17,21 +17,27 @@ class DividendProposal:
     ex_date: date
     pay_date: date | None
     amount_per_share: Decimal
-    shares: Decimal
+    shares: Decimal  # negative when short: the dividend is owed to the lender
     source: str
 
     @property
     def amount(self) -> Decimal:
+        """Negative for a short position: a payment you make."""
         return cents(self.shares * self.amount_per_share)
+
+    @property
+    def owed(self) -> bool:
+        return self.shares < 0
 
 
 def shares_held(trades: Iterable[Trade], symbol: str, at_end_of: date) -> Decimal:
-    """Shares of symbol held at the end of the given day."""
+    """Shares of symbol held at the end of the given day: negative when short (a short holds borrowed shares and
+    owes their dividends)."""
     total = ZERO
     for t in trades:
         if t.symbol == symbol and t.trade_date <= at_end_of:
-            total += t.shares if t.side == Side.BUY else -t.shares
-    return max(total, ZERO)
+            total += t.sign * (t.shares if t.side == Side.BUY else -t.shares)
+    return total
 
 
 def pending_dividends(trades: list[Trade], cash_events: Iterable[CashEvent], dividends: Iterable[Dividend],
@@ -46,6 +52,6 @@ def pending_dividends(trades: list[Trade], cash_events: Iterable[CashEvent], div
         if today is not None and d.ex_date > today:
             continue
         held = shares_held(trades, d.symbol, d.ex_date - timedelta(days=1))
-        if held > 0:
+        if held != 0:
             out.append(DividendProposal(d.symbol, d.ex_date, d.pay_date, d.amount_per_share, held, d.source))
     return sorted(out, key=lambda p: (p.ex_date, p.symbol))

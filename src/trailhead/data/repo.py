@@ -21,6 +21,7 @@ from ..core.models import (
     CashRate,
     CashTxn,
     CashTxnKind,
+    Direction,
     Dividend,
     Instrument,
     Portfolio,
@@ -126,11 +127,13 @@ def _trade(r: sqlite3.Row) -> Trade:
         notes=r["notes"], created_at=_dt(r["created_at"]), updated_at=_dt(r["updated_at"]),
         exit_plan=r["exit_plan"], exit_reason=r["exit_reason"], asset_type=r["asset_type"],
         target_price=_d(r["target_price"]), drip=bool(r["drip"]), spinoff_of=r["spinoff_of"],
+        direction=Direction(r["direction"]),
     )
 
 
 # Portfolio types whose BUYs must carry an initial stop below the price (R-multiple trading).
 STOP_REQUIRED_TYPES = {"stock_trading"}
+SHORT_TYPES = {"stock_trading"}  # portfolio types that can hold short positions
 
 
 class TradeRepo(_Repo):
@@ -142,13 +145,19 @@ class TradeRepo(_Repo):
         if t.shares <= 0 or t.price <= 0:
             raise RepoError("Shares and price must be positive")
         if t.side == Side.BUY:
-            if self._portfolio_type(t.portfolio_id) in STOP_REQUIRED_TYPES:
+            ptype = self._portfolio_type(t.portfolio_id)
+            if t.is_short and ptype not in SHORT_TYPES:
+                raise RepoError("Only a Stock Trading portfolio can hold short positions")
+            if ptype in STOP_REQUIRED_TYPES:
                 if t.initial_stop is None:
-                    raise RepoError("A BUY needs an initial stop")
-                if t.initial_stop >= t.price:
+                    raise RepoError("A short needs an initial stop" if t.is_short else "A BUY needs an initial stop")
+                if t.is_short and t.initial_stop <= t.price:
+                    raise RepoError("A short's initial stop must be above the price")
+                if not t.is_short and t.initial_stop >= t.price:
                     raise RepoError("Initial stop must be below the price")
             elif t.initial_stop is not None and t.initial_stop <= 0:
                 raise RepoError("A stop must be positive")
+            self._check_one_direction(t)
             if t.target_price is not None and t.target_price <= 0:
                 raise RepoError("A target must be positive")
             if t.lot_id is not None:
@@ -161,6 +170,8 @@ class TradeRepo(_Repo):
                 raise RepoError(f"Lot {t.lot_id} does not exist")
             if lot.symbol != t.symbol or lot.portfolio_id != t.portfolio_id:
                 raise RepoError("SELL symbol/portfolio does not match its lot")
+            if lot.direction != t.direction:
+                raise RepoError("A cover must close a short lot, and a sale a long one")
             # compare in today's shares: a lot bought before a recorded split holds more shares after it
             f = self._factor(t.portfolio_id, t.symbol)
             sold = self._sold(t.lot_id, f, exclude=t.id)
@@ -171,16 +182,37 @@ class TradeRepo(_Repo):
             if t.trade_date < lot.trade_date:
                 raise RepoError("A SELL cannot be dated before its lot's BUY")
 
+    def _check_one_direction(self, t: Trade) -> None:
+        """A portfolio holds a symbol long or short, never both at once: brokers net the two."""
+        rows = self.conn.execute(
+            "SELECT b.id, b.shares, b.direction, b.trade_date FROM trades b WHERE b.portfolio_id=? AND b.symbol=?"
+            " AND b.side='BUY' AND b.direction<>? AND b.id IS NOT ?",
+            (t.portfolio_id, t.symbol.upper(), t.direction.value, t.id)).fetchall()
+        for r in rows:
+            f = self._factor(t.portfolio_id, t.symbol)
+            if _d(r["shares"]) * f(_date(r["trade_date"])) - self._sold(r["id"], f) > 0:  # type: ignore[operator]
+                held = "short" if r["direction"] == Direction.SHORT.value else "long"
+                raise RepoError(f"{t.symbol.upper()} is held {held} in this portfolio. Close that position first.")
+
+    def _with_lot_direction(self, t: Trade) -> Trade:
+        """A SELL takes its lot's direction (a cover closes a short lot)."""
+        if t.side == Side.SELL and t.lot_id is not None:
+            lot = self.get(t.lot_id)
+            if lot is not None and lot.direction != t.direction:
+                return replace(t, direction=lot.direction)
+        return t
+
     def _insert(self, t: Trade) -> Trade:
+        t = self._with_lot_direction(t)
         self._validate(t)
         ts = now()
         cur = self.conn.execute(
             "INSERT INTO trades (portfolio_id, symbol, side, trade_date, shares, price, initial_stop, strategy,"
             " timeframe, lot_id, notes, created_at, updated_at, exit_plan, exit_reason, asset_type, target_price,"
-            " drip, spinoff_of) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+            " drip, spinoff_of, direction) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
             (t.portfolio_id, t.symbol.upper(), t.side.value, t.trade_date, t.shares, t.price, t.initial_stop,
              t.strategy, t.timeframe, t.lot_id, t.notes, ts, ts, t.exit_plan if t.side == Side.BUY else None,
-             t.exit_reason if t.side == Side.SELL else None, *self._buy_extras(t)),
+             t.exit_reason if t.side == Side.SELL else None, *self._buy_extras(t), t.direction.value),
         )
         return replace(t, id=cur.lastrowid, symbol=t.symbol.upper(), created_at=ts, updated_at=ts)
 
@@ -227,6 +259,7 @@ class TradeRepo(_Repo):
             raise RepoError(f"Trade {t.id} not found")
         if old.side != t.side:
             raise RepoError("Cannot change a trade's side; delete it and add a new one")
+        t = self._with_lot_direction(t)
         if t.side == Side.BUY:
             f = self._factor(t.portfolio_id, t.symbol)
             sold = self._sold(t.id, f)  # type: ignore[arg-type]
@@ -234,16 +267,18 @@ class TradeRepo(_Repo):
                 raise RepoError(f"{sold / f(t.trade_date):,f} shares were already sold from this lot")
             if old.symbol != t.symbol.upper() and sold:
                 raise RepoError("Cannot change the symbol of a lot that has sells")
+            if old.direction != t.direction and sold:
+                raise RepoError("Cannot switch between long and short on a lot that has sells or covers")
         self._validate(t)
         ts = now()
         with self.conn:
             self.conn.execute(
                 "UPDATE trades SET symbol=?, trade_date=?, shares=?, price=?, initial_stop=?, strategy=?, timeframe=?,"
                 " lot_id=?, notes=?, updated_at=?, exit_plan=?, exit_reason=?, asset_type=?, target_price=?, drip=?,"
-                " spinoff_of=? WHERE id=?",
+                " spinoff_of=?, direction=? WHERE id=?",
                 (t.symbol.upper(), t.trade_date, t.shares, t.price, t.initial_stop, t.strategy, t.timeframe,
                  t.lot_id, t.notes, ts, t.exit_plan if t.side == Side.BUY else None,
-                 t.exit_reason if t.side == Side.SELL else None, *self._buy_extras(t), t.id),
+                 t.exit_reason if t.side == Side.SELL else None, *self._buy_extras(t), t.direction.value, t.id),
             )
         return replace(t, symbol=t.symbol.upper(), updated_at=ts)
 

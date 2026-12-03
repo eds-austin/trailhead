@@ -20,37 +20,49 @@ from ..attention import (
 )
 
 
-def stop_hit_text(hits: Sequence[AttentionItem]) -> str:
+def exit_verb(short: bool) -> str:
+    """What closing shares is called: you sell a long and cover a short."""
+    return "cover" if short else "sell"
+
+
+def stop_hit_text(hits: Sequence[AttentionItem], short: bool = False) -> str:
     """One row for several stopped-out lots: the shares left in all of them."""
     total = sum((i.shares or 0 for i in hits), start=0)
-    return f"Stop hit — sell {fmt.shares(total)} sh"
+    return f"Stop hit — {exit_verb(short)} {fmt.shares(total)} sh"
 
 
 def _position_items(pv: PositionView, divs: Sequence, splits: Sequence, settings: AttentionSettings,
                     today) -> list[AttentionItem]:
     out: list[AttentionItem] = []
     sym, key = pv.symbol, pv.key
+    short = pv.is_short
+    verb = exit_verb(short)
     for lv in pv.open_views:
         lot, st = lv.lot, lv.state
         if lv.stop_hit:
-            out.append(AttentionItem(Kind.STOP_HIT, Urgency.URGENT, f"Stop hit — sell {fmt.shares(lv.remaining)} sh",
+            out.append(AttentionItem(Kind.STOP_HIT, Urgency.URGENT, f"Stop hit — {verb} {fmt.shares(lv.remaining)} sh",
                                      sym, key, lot.id,
-                                     detail=f"Last {dollars(lv.last)} ≤ stop {dollars(lot.current_stop)}",
+                                     detail=f"Last {dollars(lv.last)} {'≥' if short else '≤'} stop "
+                                            f"{dollars(lot.current_stop)}",
                                      button=("stopout", "Record stop-out"), level=lot.current_stop,
                                      shares=lv.remaining, sort=(0,)))
         else:
-            near = near_stop_item(sym, key, lot.id, lv.last, lot.current_stop, settings)
+            near = near_stop_item(sym, key, lot.id, lv.last, lot.current_stop, settings, lot.direction)
             if near is not None:
                 out.append(near)
         trigger = lot.ladder.trigger(st.reached) if st.reached.index >= 1 else None
         for a in st.actions:
             if a.kind == ActionKind.SELL_TRANCHE:
-                out.append(AttentionItem(Kind.SELL, Urgency.DUE, f"Sell {fmt.shares(a.shares)} sh @{st.reached.label}",
+                out.append(AttentionItem(Kind.SELL, Urgency.DUE,
+                                         f"{verb.capitalize()} {fmt.shares(a.shares)} sh @{st.reached.label}",
                                          sym, key, lot.id, detail=f"{st.reached.label} target reached",
-                                         button=("sell", "Record sell"), level=trigger, shares=a.shares, sort=(1,)))
+                                         button=("sell", f"Record {verb}"), level=trigger, shares=a.shares,
+                                         sort=(1,)))
             elif a.kind == ActionKind.RAISE_STOP:
-                out.append(AttentionItem(Kind.RAISE_STOP, Urgency.DUE, f"Raise stop → {dollars(a.price)}", sym, key,
-                                         lot.id, detail=f"{st.reached.label} reached · ladder stop moved up",
+                out.append(AttentionItem(Kind.RAISE_STOP, Urgency.DUE,
+                                         f"{'Lower' if short else 'Raise'} stop → {dollars(a.price)}", sym, key,
+                                         lot.id, detail=f"{st.reached.label} reached · ladder stop moved "
+                                                        f"{'down' if short else 'up'}",
                                          button=("confirm", "Confirm stop"), level=trigger, sort=(2,)))
     for item in (split_item(sym, key, splits), dividend_item(sym, key, divs)):
         if item is not None:

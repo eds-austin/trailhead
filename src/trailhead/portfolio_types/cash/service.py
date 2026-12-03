@@ -36,10 +36,9 @@ def linked_flows(repos: Repos, links: list[CashLink]) -> dict[int, list[Flow]]:
         for t in trades:
             if t.side == Side.BUY and t.drip and (t.symbol, t.trade_date) in netted:
                 continue
-            sign = -1 if t.side == Side.BUY else 1
-            what = "DRIP BUY" if t.drip else t.side.value
+            what = "DRIP BUY" if t.drip else t.label  # a short sale receives its proceeds, a cover pays
             out[link.account_id].append(Flow(
-                t.trade_date, sign * t.amount, t.side.value, source=p.name,
+                t.trade_date, t.cash_flow, t.label, source=p.name,
                 label=f"{what} {t.shares.normalize():f} {t.symbol} @ {t.price.normalize():f}"))
         for e in divs:
             if (e.symbol, e.event_date) in netted:

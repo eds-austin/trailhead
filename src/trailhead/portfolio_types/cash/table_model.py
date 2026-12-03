@@ -50,6 +50,8 @@ FLOW_LABELS = {
     "ADJUSTMENT": ("± ADJUSTMENT", "warning"),
     "SELL": ("▲ SELL", "positive"),
     "BUY": ("▼ BUY", "negative"),
+    "SHORT": ("▲ SHORT", "positive"),  # arrows show the money: a short sale's proceeds come in, a cover pays out
+    "COVER": ("▼ COVER", "negative"),
     "DIVIDEND": ("◆ DIVIDEND", "info"),
 }
 

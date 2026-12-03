@@ -70,7 +70,7 @@ def sector_slices(holdings: Iterable[tuple[str, str | None, Decimal]], max_slice
 
 def open_sector_slices(snapshot: PortfolioSnapshot, max_slices: int | None = None) -> list[SectorSlice]:
     """Open positions by sector, weighted by market value (entry price until a quote arrives)."""
-    return sector_slices(((pv.symbol, pv.market.sector, pv.market_value) for pv in snapshot.open_positions),
+    return sector_slices(((pv.symbol, pv.market.sector, pv.exposure) for pv in snapshot.open_positions),
                          max_slices)
 
 
@@ -98,13 +98,14 @@ def compute_kpis(snap: PortfolioSnapshot, period: Period, period_key: PeriodKey 
     divs = [e for e in snap.cash_events if e.kind == CashKind.DIVIDEND and period.contains(e.event_date)]
     div_period = sum((e.amount for e in divs), Decimal(0))
     n_divs = len(divs)
+    has_shorts = any(pv.is_short for pv in snap.open_positions)
     out = {
         "value": KpiData(
             fmt.money(value),
             f"{fmt.signed_money(day)} · {fmt.signed_pct(snap.day_change_pct, 2)} today" if day is not None else
             "No open positions" if not snap.open_positions else "",
             sub_tone=_tone(day),
-            tooltip="Market value of open positions (cash is tracked separately)"),
+            tooltip="Market value of open positions, shorts netted against longs (cash is tracked separately)"),
         "dividends": KpiData(fmt.money(div_period), f"{n_divs} payment{'s' if n_divs != 1 else ''} · {plabel}"
                              + (f" · {fmt.money(snap.dividends)} all time" if snap.dividends != div_period else ""),
                              tooltip="Dividends received on this portfolio's stocks. They count toward each "
@@ -113,15 +114,18 @@ def compute_kpis(snap: PortfolioSnapshot, period: Period, period_key: PeriodKey 
                               if unreal is not None else "", value_tone=_tone(unreal), sub_tone=None),
         "realized": KpiData(fmt.signed_money(realized), f"{n_sells} sell{'s' if n_sells != 1 else ''} · {plabel}",
                             value_tone=_tone(realized)),
-        "open_risk": KpiData(fmt.money(snap.open_risk), f"{fmt.pct(risk_pct, 2)} of value",
+        "open_risk": KpiData(fmt.money(snap.open_risk),
+                             f"{fmt.pct(risk_pct, 2)} of {'gross value' if has_shorts else 'value'}",
                              value_warning=risk_pct is not None and risk_pct > open_risk_warn,
                              sub_tone="warning" if risk_pct is not None and risk_pct > open_risk_warn else None,
-                             tooltip="Σ remaining × (last − current stop)"),
+                             tooltip="Σ remaining × distance from the last price to the current stop"
+                                     + (". % of gross value: shorts counted positive" if has_shorts else "")),
         "deployed": KpiData(fmt.compact_money(snap.deployed) if snap.deployed >= 10000 else fmt.money(snap.deployed),
                             f"of {fmt.money(pf.max_amount, 0)} · {fmt.pct(deployed_frac)}",
                             progress=float(deployed_frac) if deployed_frac is not None else 0.0,
                             value_warning=deployed_frac is not None and deployed_frac > 1,
-                            tooltip="Cost basis of open lots vs. the portfolio's max amount"),
+                            tooltip="Cost basis of open lots (a short at the value it was sold at) vs. the "
+                                    "portfolio's max amount"),
         "win_pct": KpiData(fmt.pct(st.win_pct), f"{st.wins}W – {st.losses}L · {plabel}"),
         "profit_factor": KpiData(fmt.ratio(st.profit_factor),
                                  "No losses yet" if st.losses == 0 and st.wins else

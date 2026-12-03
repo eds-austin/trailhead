@@ -3,6 +3,10 @@
 For a lot with entry E, initial stop S0 and N original shares: R = E − S0, level(k) = E + k·R.
 Each BUY chooses an exit plan; milestones are the levels where the user is asked to act.
 
+A short lot (direction −1) mirrors all of it: R = S0 − E (the stop is above the entry), level(k) = E − k·R, the
+"high-water mark" is the lowest close, a stop is hit at or above it, and a ladder stop moves *down*. Every
+comparison is written as d × (a − b) against 0, so one set of rules serves both directions.
+
 Exit plan "1-3-6" (default, longer-term): take ¼ at 1R, 3R, 6R; trail the runner 3R behind in 3R steps.
 
 | Milestone | Trigger (HWM ≥) | Suggested sell     | Ladder stop after |
@@ -139,6 +143,14 @@ class ActionDue:
         return ACTION_PRIORITY[self.kind]
 
 
+LONG, SHORT = 1, -1  # a lot's direction, the sign d in the module docstring
+
+
+def beyond(d: int, a: Decimal, b: Decimal) -> bool:
+    """a is past b in the trade's favour: above it for a long (d = 1), below it for a short (d = −1)."""
+    return d * (a - b) > 0
+
+
 @dataclass(frozen=True)
 class Ladder:
     """Static ladder math for one lot."""
@@ -147,19 +159,21 @@ class Ladder:
     initial_stop: Decimal
     shares: Decimal  # N, original shares
     plan: ExitPlan = DEFAULT_PLAN
+    direction: int = LONG
 
     def __post_init__(self) -> None:
-        if self.entry - self.initial_stop <= 0:
-            raise ValueError("Initial stop must be below entry (R must be > 0)")
+        if self.r <= 0:
+            raise ValueError("Initial stop must be below entry (R must be > 0)" if self.direction == LONG else
+                             "Initial stop must be above entry for a short (R must be > 0)")
         if self.shares <= 0:
             raise ValueError("Shares must be > 0")
 
     @property
     def r(self) -> Decimal:
-        return self.entry - self.initial_stop
+        return self.direction * (self.entry - self.initial_stop)
 
     def level(self, k: Decimal | int) -> Decimal:
-        return self.entry + Decimal(k) * self.r
+        return self.entry + self.direction * Decimal(k) * self.r
 
     @property
     def tranche(self) -> int:
@@ -212,27 +226,29 @@ class Ladder:
     def highest_reached(self, hwm: Decimal | None) -> Milestone:
         if hwm is None:
             return self.milestone(0)
-        return self.milestone(index_for_k((hwm - self.entry) / self.r, self.plan))
+        return self.milestone(index_for_k(self.r_multiple(hwm), self.plan))
 
     def next_whole_r(self, hwm: Decimal | None) -> int:
-        """Next whole R multiple above the high-water mark (at least 1R)."""
+        """Next whole R multiple beyond the high-water mark (at least 1R)."""
         if hwm is None:
             return 1
-        return max(1, floor_int((hwm - self.entry) / self.r) + 1)
+        return max(1, floor_int(self.r_multiple(hwm)) + 1)
 
     def r_multiple(self, price: Decimal) -> Decimal:
-        return (price - self.entry) / self.r
+        """Gain per share in R at `price`: positive in the trade's favour, for a long or a short."""
+        return self.direction * (price - self.entry) / self.r
 
 
 def high_water_mark(entry_date: date, highs: Iterable[tuple[date, Decimal | None]],
-                    last: Decimal | None) -> Decimal | None:
-    """max(daily values from the entry date onward, `last`). The snapshot passes daily closes (milestones trigger
-    on a close above the level) and `last` only for a hand-entered price."""
+                    last: Decimal | None, direction: int = LONG) -> Decimal | None:
+    """The best daily value from the entry date onward, and `last`: the highest for a long, the lowest for a short
+    (its "high-water mark" is a low). The snapshot passes daily closes (milestones trigger on a close beyond the
+    level) and `last` only for a hand-entered price."""
     best = last
     for d, h in highs:
         if h is None or d < entry_date:
             continue
-        if best is None or h > best:
+        if best is None or beyond(direction, h, best):
             best = h
     return best
 
@@ -268,13 +284,14 @@ def evaluate_ladder(ladder: Ladder, *, lot_id: int | None, hwm: Decimal | None, 
     expected = ladder.expected_sold(reached)
     remaining = ladder.shares - actual_sold
     actions: list[ActionDue] = []
+    d = ladder.direction
     if remaining > 0:
-        if last is not None and last <= current_stop:
+        if last is not None and not beyond(d, last, current_stop):  # at or through the stop
             actions.append(ActionDue(ActionKind.STOP_HIT, lot_id, remaining, last, reached.name))
         if actual_sold < expected:
             qty = min(expected - actual_sold, remaining)
             actions.append(ActionDue(ActionKind.SELL_TRANCHE, lot_id, qty, last, reached.name))
-        if ladder_stop > current_stop:
+        if beyond(d, ladder_stop, current_stop):  # a raise (long) or a lowering (short) of the stop
             actions.append(ActionDue(ActionKind.RAISE_STOP, lot_id, None, ladder_stop, reached.name))
     return LadderState(ladder, hwm, reached, nxt, next_target, ladder_stop, current_stop, expected,
                        actual_sold, remaining, actions, next_r)
@@ -295,30 +312,32 @@ def ladder_stop_steps(ladder: Ladder, entry_date: date, closes: Iterable[tuple[d
     at or above its milestone's trigger (today when only `last`, a hand-entered price, has reached it). Milestones
     that leave the stop where it was (1-3-6 at 3R stays at break-even) are skipped. `until` (a closed lot's last
     sale) ignores later prices."""
+    dr = ladder.direction
     days = [(d, h) for d, h in closes if h is not None and d >= entry_date and (until is None or d <= until)]
-    hwm = high_water_mark(entry_date, days, None if until is not None else last)
+    hwm = high_water_mark(entry_date, days, None if until is not None else last, dr)
     reached = ladder.highest_reached(hwm)
     out: list[StopStep] = []
     prev = ladder.stop_for(ladder.milestone(0))
     for i in range(1, reached.index + 1):
         m = ladder.milestone(i)
         stop = ladder.stop_for(m)
-        if stop <= prev:
+        if not beyond(dr, stop, prev):
             continue
         trigger = ladder.trigger(m)
-        hit = next((d for d, h in days if trigger is not None and h >= trigger), None)  # type: ignore[operator]
+        hit = next((d for d, h in days if trigger is not None and not beyond(dr, trigger, h)), None)  # type: ignore[arg-type]
         out.append(StopStep(hit or today, stop, m.name))
         prev = stop
     return out
 
 
 def steps_to_record(steps: Iterable[StopStep], current_stop: Decimal,
-                    last_change: date | None) -> list[StopStep]:
-    """The raises still missing: those above the current stop, never dated before the latest stop change already
-    recorded (so the new ones always come after it and the last one becomes the current stop)."""
+                    last_change: date | None, direction: int = LONG) -> list[StopStep]:
+    """The raises still missing: those beyond the current stop (above it for a long, below for a short), never
+    dated before the latest stop change already recorded (so the new ones always come after it and the last one
+    becomes the current stop)."""
     out = []
     for st in steps:
-        if st.stop > current_stop:
+        if beyond(direction, st.stop, current_stop):
             out.append(st if last_change is None or st.date >= last_change else
                        StopStep(last_change, st.stop, st.name))
     return out

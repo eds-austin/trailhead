@@ -11,6 +11,9 @@ from ..core.spinoffs import Spinoff
 from ..core.splits import IGNORED
 from ..data.repo import RepoError, Repos
 
+SHORT_SPINOFF = ("Spin-offs can't be recorded on a short position: you'd owe the lender the new company's shares "
+                 "as well. Cover the short, or enter the new shares by hand as their own short.")
+
 
 def held_lots(lots, day: date) -> list[tuple]:
     """(lot, shares held) for the lots held at the end of `day`."""
@@ -105,7 +108,10 @@ def trading_child_lot(lots, parent: str, portfolio_id: int, child: str, ex_date:
 def record_trading_spinoff(repos: Repos, portfolio_id: int, pv, child: str, ex_date: date, shares: Decimal,
                            cost_pct: Decimal, price_factor: Decimal | None = None) -> tuple[Spinoff, Trade]:
     """Stock Trading (`pv` is the parent PositionView, loaded before this spin-off): the parent lots' entry, stops
-    and ladder scale by (1 − cost_pct) from the ex-date (done at load), and the new shares become their own lot."""
+    and ladder scale by (1 − cost_pct) from the ex-date (done at load), and the new shares become their own lot.
+    Refused for a short position: you'd owe the lender the new shares too, which Trailhead doesn't model."""
+    if pv.position.is_short:
+        raise RepoError(SHORT_SPINOFF)
     child = _check(pv.symbol, pv.position.open_date, child, ex_date, shares, cost_pct)
     buy, stop = trading_child_lot(pv.position.lots, pv.symbol, portfolio_id, child, ex_date, shares, cost_pct)
     return _store(repos, portfolio_id, pv.symbol, buy, ex_date, cost_pct, price_factor, stop)

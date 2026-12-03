@@ -22,7 +22,8 @@ if TYPE_CHECKING:
 
 @dataclass(frozen=True)
 class Holding:
-    """One open holding, for the Dashboard's biggest moves and sector allocation."""
+    """One open holding, for the Dashboard's biggest moves and sector allocation. `market_value` is its size
+    for allocation: positive for a short too."""
 
     symbol: str
     market_value: Decimal
@@ -49,6 +50,7 @@ class DashboardSummary:
     pl_curve: list[tuple[date, Decimal]] = field(default_factory=list)  # cumulative P/L within the period
     holdings: list[Holding] = field(default_factory=list)
     attention: list[AttentionItem] = field(default_factory=list)  # core.attention, most urgent first
+    gross: Decimal | None = None  # allocation weight: value with shorts counted positive (None: same as value)
 
 
 @dataclass(frozen=True)

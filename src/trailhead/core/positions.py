@@ -2,6 +2,10 @@
 
 A lot is one BUY trade; SELLs reference a lot. A position groups the lots of one symbol from the first BUY
 (while flat) until remaining shares reach 0. A later BUY of the same symbol starts a new position.
+
+A short lot is opened by a BUY with direction SHORT (the short sale) and closed by its SELLs (the covers). Its
+`direction` is −1 and every P/L and R formula carries it: P/L per share = d × (exit − entry), R = d × (E − S0).
+Shares are positive either way; a position is all long or all short.
 """
 
 from __future__ import annotations
@@ -48,6 +52,20 @@ class Lot:
     @property
     def symbol(self) -> str:
         return self.buy.symbol
+
+    @property
+    def direction(self) -> int:
+        """+1 long, −1 short (the d of core/r_engine.py)."""
+        return self.buy.sign
+
+    @property
+    def is_short(self) -> bool:
+        return self.buy.is_short
+
+    @property
+    def direction_label(self) -> str:
+        """Long or Short: the Performance view's Direction group."""
+        return "Short" if self.is_short else "Long"
 
     @property
     def entry(self) -> Decimal:
@@ -104,7 +122,7 @@ class Lot:
     def r_at(self, d: date) -> Decimal:
         """R per share in day d's prices."""
         assert self.buy.initial_stop is not None
-        return (self.buy.price - self.buy.initial_stop) * self.scale_at(d)
+        return self.direction * (self.buy.price - self.buy.initial_stop) * self.scale_at(d)
 
     @property
     def shares(self) -> Decimal:
@@ -113,11 +131,11 @@ class Lot:
 
     @property
     def r(self) -> Decimal:
-        return self.entry - self.initial_stop
+        return self.direction * (self.entry - self.initial_stop)
 
     @property
     def ladder(self) -> Ladder:
-        return Ladder(self.entry, self.initial_stop, self.shares, as_plan(self.buy.exit_plan))
+        return Ladder(self.entry, self.initial_stop, self.shares, as_plan(self.buy.exit_plan), self.direction)
 
     @property
     def exit_plan(self) -> str:
@@ -143,6 +161,8 @@ class Lot:
 
     @property
     def cost_basis_open(self) -> Decimal:
+        """Money committed to the open shares at entry: for a short, the value of the shares borrowed and sold.
+        Positive either way (Deployed counts exposure, not direction)."""
         return max(self.remaining, ZERO) * self.entry
 
     @property
@@ -152,14 +172,15 @@ class Lot:
         if not self.basis_cuts:
             return self.shares * self.r
         assert self.buy.initial_stop is not None
-        return (self.buy.price - self.buy.initial_stop) * (self.shares - self.basis_moved / self.buy.price)
+        return self.direction * (self.buy.price - self.buy.initial_stop) * (self.shares - self.basis_moved
+                                                                            / self.buy.price)
 
     @property
     def realized_pl(self) -> Decimal:
-        return dsum(s.shares * (s.price - self.entry_at(s.trade_date)) for s in self.sells)
+        return dsum(self.direction * s.shares * (s.price - self.entry_at(s.trade_date)) for s in self.sells)
 
     def realized_pl_between(self, start: date | None, end: date | None) -> Decimal:
-        return dsum(s.shares * (s.price - self.entry_at(s.trade_date)) for s in self.sells
+        return dsum(self.direction * s.shares * (s.price - self.entry_at(s.trade_date)) for s in self.sells
                     if _in_range(s.trade_date, start, end))
 
     @property
@@ -197,6 +218,19 @@ class Position:
     @property
     def key(self) -> str:
         return f"{self.symbol}#{self.seq}"
+
+    @property
+    def direction(self) -> int:
+        """+1 long, −1 short: a position never mixes the two."""
+        return self.lots[0].direction if self.lots else 1
+
+    @property
+    def is_short(self) -> bool:
+        return self.direction < 0
+
+    @property
+    def direction_label(self) -> str:
+        return "Short" if self.is_short else "Long"
 
     @property
     def open_date(self) -> date:
@@ -282,15 +316,16 @@ class Position:
 
 
 def trade_numbers(trades: Iterable[Trade]) -> dict[int, int]:
-    """Per-symbol display numbers: BUYs and SELLs of each symbol are numbered 1, 2, … separately,
+    """Per-symbol display numbers: BUYs, SELLs, SHORTs and COVERs of each symbol are numbered 1, 2, … separately,
     in trade-date order (ties by entry order). Returns trade id → number."""
-    counters: dict[tuple[str, Side], int] = defaultdict(int)
+    counters: dict[tuple[str, Side, int], int] = defaultdict(int)
     out: dict[int, int] = {}
     for t in sorted(trades, key=_trade_key):
         if t.id is None:
             continue
-        counters[(t.symbol, t.side)] += 1
-        out[t.id] = counters[(t.symbol, t.side)]
+        k = (t.symbol, t.side, t.sign)
+        counters[k] += 1
+        out[t.id] = counters[k]
     return out
 
 
@@ -323,7 +358,9 @@ def build_lots(trades: Iterable[Trade], stop_changes: Iterable[StopChange] = ())
 
 
 def build_positions(lots: Iterable[Lot]) -> list[Position]:
-    """Walk each symbol's trades chronologically; a BUY while flat opens a new position."""
+    """Walk each symbol's trades chronologically; a BUY while flat opens a new position. Long and short lots never
+    share a position: each direction keeps its own current position (the repo refuses holding both at once, but
+    an imported history might)."""
     by_symbol: dict[str, list[Lot]] = defaultdict(list)
     for lot in lots:
         by_symbol[lot.symbol].append(lot)
@@ -331,19 +368,20 @@ def build_positions(lots: Iterable[Lot]) -> list[Position]:
     for symbol, sym_lots in by_symbol.items():
         lot_of: dict[int, Lot] = {lot.id: lot for lot in sym_lots}
         events: list[Trade] = sorted([t for lot in sym_lots for t in (lot.buy, *lot.sells)], key=_trade_key)
-        open_shares = ZERO
-        current: Position | None = None
+        open_shares: dict[int, Decimal] = defaultdict(lambda: ZERO)
+        current: dict[int, Position] = {}
         seq = 0
         for t in events:
+            d = t.sign
             if t.side == Side.BUY:
-                if current is None or open_shares <= 0:
-                    current = Position(symbol, seq=seq)
+                if d not in current or open_shares[d] <= 0:
+                    current[d] = Position(symbol, seq=seq)
                     seq += 1
-                    out.append(current)
-                current.lots.append(lot_of[t.id])  # type: ignore[index]
-                open_shares += t.shares
+                    out.append(current[d])
+                current[d].lots.append(lot_of[t.id])  # type: ignore[index]
+                open_shares[d] += t.shares
             else:
-                open_shares -= t.shares
+                open_shares[d] -= t.shares
     out.sort(key=lambda p: (p.open_date, p.symbol, p.seq))
     return out
 
@@ -361,8 +399,9 @@ def validate(trades: Sequence[Trade]) -> list[str]:
         for s in lot.sells:
             if s.trade_date < lot.entry_date:
                 problems.append(f"SELL #{s.id} {s.symbol} is dated before its lot #{lot.id}")
-        if lot.buy.initial_stop is None or lot.initial_stop >= lot.entry:
-            problems.append(f"Lot #{lot.id} {lot.symbol} needs an initial stop below entry")
+        if lot.buy.initial_stop is None or lot.r <= 0:
+            where = "above" if lot.is_short else "below"
+            problems.append(f"Lot #{lot.id} {lot.symbol} needs an initial stop {where} entry")
     return problems
 
 

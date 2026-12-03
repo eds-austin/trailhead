@@ -332,7 +332,7 @@ class PositionsTreeModel(QAbstractItemModel):
     def row_attention(self, pv: PositionView) -> RowAttention | None:
         from .attention import stop_hit_text
 
-        return row_attention(self.attention.get(pv.key, ()), stop_hit_text)
+        return row_attention(self.attention.get(pv.key, ()), lambda hits: stop_hit_text(hits, pv.is_short))
 
     def _action_order(self) -> dict[str, tuple]:
         """Position key → how its Action cell sorts (most urgent first)."""

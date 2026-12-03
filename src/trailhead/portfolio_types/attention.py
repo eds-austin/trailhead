@@ -61,8 +61,11 @@ def no_price_item(symbol: str, key: str, settings: AttentionSettings, find: bool
 
 
 def near_stop_item(symbol: str, key: str, lot_id: int | None, last: Decimal | None, stop: Decimal | None,
-                   settings: AttentionSettings) -> AttentionItem | None:
-    if last is None or stop is None or last <= stop or last > stop * (1 + settings.near_stop_pct):
+                   settings: AttentionSettings, direction: int = 1) -> AttentionItem | None:
+    """Within Near stop % of the stop and not through it: above a long's stop, below a short's."""
+    if last is None or stop is None or direction * (last - stop) <= 0:
+        return None
+    if direction * (last - stop) > stop * settings.near_stop_pct:
         return None
     return AttentionItem(Kind.NEAR_STOP, Urgency.WATCH,
                          f"Within {fmt.pct(settings.near_stop_pct)} of the {dollars(stop)} stop", symbol, key, lot_id,

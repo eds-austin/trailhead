@@ -1,5 +1,5 @@
-"""Compare closed-trade performance by strategy, time frame or exit plan, or by strategy with each strategy's
-time frames nested under it (pure: no Qt, no I/O).
+"""Compare closed-trade performance by strategy, time frame, exit plan or direction (long / short), or by strategy
+with each strategy's time frames nested under it (pure: no Qt, no I/O).
 
 Tags live on each BUY, so a lot is the natural unit. In position mode a position takes its lots' tag, or "Mixed"
 when they differ (see Position._uniform).
@@ -17,11 +17,13 @@ from .positions import Lot, Position
 from .stats import Period, TradeStats, TradeUnit, trade_stats
 
 GROUP_KEYS: dict[str, str] = {"strategy": "Strategy", "timeframe": "Time frame", "exit_plan": "Exit plan",
-                              "strategy_timeframe": "Strategy × Time frame"}
+                              "strategy_timeframe": "Strategy × Time frame", "direction": "Direction"}
 TOTAL_LABELS: dict[str, str] = {"strategy": "All strategies", "timeframe": "All time frames",
-                                "exit_plan": "All exit plans", "strategy_timeframe": "All strategies"}
+                                "exit_plan": "All exit plans", "strategy_timeframe": "All strategies",
+                                "direction": "Long and short"}
 # A grouping's tag fields, outermost first. Nested groupings list each outer row followed by its inner rows.
-GROUP_FIELDS: dict[str, tuple[str, ...]] = {"strategy_timeframe": ("strategy", "timeframe")}
+GROUP_FIELDS: dict[str, tuple[str, ...]] = {"strategy_timeframe": ("strategy", "timeframe"),
+                                            "direction": ("direction_label",)}
 NONE_LABEL = "(none)"
 LOW_SAMPLE = 10  # fewer closed trades than this → LOW SAMPLE badge
 RANGE_SE = 2  # range = expectancy ± 2 standard errors (≈95%)

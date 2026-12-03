@@ -9,8 +9,16 @@ from enum import StrEnum
 
 
 class Side(StrEnum):
+    """Whether a trade opens a lot (BUY) or closes part of one (SELL). For a short lot (Direction.SHORT) the
+    opening trade is the short sale and the closing trades are covers: the screens say SHORT and COVER."""
+
     BUY = "BUY"
     SELL = "SELL"
+
+
+class Direction(StrEnum):
+    LONG = "LONG"
+    SHORT = "SHORT"
 
 
 class CashKind(StrEnum):
@@ -70,6 +78,7 @@ class Trade:
     target_price: Decimal | None = None  # BUY only (Long-term Holdings): optional profit target
     drip: bool = False  # BUY only: bought by reinvesting a dividend
     spinoff_of: str | None = None  # BUY only: lot received in a spin-off of this parent symbol
+    direction: Direction = Direction.LONG  # a SELL always has its lot's direction (Stock Trading only: SHORT)
 
     @property
     def is_stop_out(self) -> bool:
@@ -77,7 +86,31 @@ class Trade:
 
     @property
     def is_buy(self) -> bool:
+        """Opens a lot (a buy, or a short sale)."""
         return self.side == Side.BUY
+
+    @property
+    def is_short(self) -> bool:
+        return self.direction == Direction.SHORT
+
+    @property
+    def sign(self) -> int:
+        """+1 for a long lot's trades, −1 for a short's: the d of core/r_engine.py."""
+        return -1 if self.direction == Direction.SHORT else 1
+
+    @property
+    def cash_flow(self) -> Decimal:
+        """Money this trade moves in a cash account: a buy or a cover pays its amount, a sale or a short sale
+        receives it."""
+        opens = self.side == Side.BUY
+        return -self.amount if opens == (self.direction == Direction.LONG) else self.amount
+
+    @property
+    def label(self) -> str:
+        """BUY, SELL, SHORT or COVER, as the screens say it."""
+        if self.direction == Direction.SHORT:
+            return "SHORT" if self.side == Side.BUY else "COVER"
+        return self.side.value
 
     @property
     def amount(self) -> Decimal:
