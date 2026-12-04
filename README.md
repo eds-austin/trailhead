@@ -23,10 +23,16 @@ implementation notes: [docs/DECISIONS.md](docs/DECISIONS.md).
 
 ```bash
 uv sync                      # Python 3.13 is managed by uv (.python-version)
-uv run trailhead             # data: ~/.local/share/Trailhead/portfolio.db
-uv run trailhead --db /tmp/test.db   # use another database
+uv run trailhead             # data: ~/.local/share/Trailhead/portfolio.db (first profile)
+uv run trailhead --profile Mom       # open a profile by name
+uv run trailhead --db /tmp/test.db   # use another database (no profiles)
 uv run trailhead --gallery           # component gallery (debug)
 ```
+
+Profiles keep different people's portfolios apart: each has its own database
+(`~/.local/share/Trailhead/profiles/<id>.db`; the first profile stays on `portfolio.db`), listed in
+`profiles.json`, with its own settings, alerts, Discord webhook and backup folder. Switch, add, rename or remove
+them from the name in the header. `--check-alerts` checks every profile (or the one given with `--profile`).
 
 The app was renamed from Portfolio Tracker. On first start it moves `~/.local/share/PortfolioTracker`,
 the theme cache and `~/Documents/PortfolioTracker Backups` to their Trailhead names (only when the new

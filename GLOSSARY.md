@@ -5,6 +5,11 @@ and the docs share.
 
 ## Portfolios
 
+**Profile**:
+One person's set of portfolios, kept in a database of its own with its own settings, alerts and backups. Nothing is
+shared between profiles; the window shows one at a time.
+_Avoid_: User, account (an account is a Cash portfolio's bank account)
+
 **Loaded portfolio**:
 A portfolio as of one day, read in a single call: its snapshot (positions, holdings or accounts and their figures),
 the dividends and splits waiting on the user matched to the positions that held them, and its **Attention items**.

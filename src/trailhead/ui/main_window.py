@@ -35,6 +35,8 @@ log = logging.getLogger(__name__)
 
 class MainWindow(QMainWindow):
     discord_done = Signal(object)  # str error or None, emitted from the sender thread
+    profile_switch_requested = Signal(str)  # profile id; the app opens it in a new window and closes this one
+    is_closed = False
     def __init__(self, ctx: AppContext, parent=None):
         super().__init__(parent)
         self.ctx = ctx
@@ -266,6 +268,11 @@ class MainWindow(QMainWindow):
         self.ctx.events.toast.connect(self.toasts.show)
         self.ctx.events.portfolios_changed.connect(self.reload_portfolios)
         self.ctx.events.open_page.connect(self.show_page)
+        self.header.profile_requested.connect(self.switch_profile)
+        self.header.add_profile_clicked.connect(self.add_profile)
+        self.header.rename_profile_clicked.connect(self.rename_profile)
+        self.header.remove_profile_clicked.connect(self.remove_profile)
+        self.update_profiles()
 
     # Hooks implemented by later phases (market, alerts, backup) are looked up as methods on self.
     def _call(self, name: str, *args) -> None:
@@ -429,6 +436,8 @@ class MainWindow(QMainWindow):
 
     def startup(self) -> None:
         """Called once after the window is shown."""
+        if self.is_closed:  # switched to another profile before the first refresh
+            return
         if self.ctx.setting("refresh.on_startup") and self.ctx.market is not None and self.portfolios:
             self.refresh_prices(quiet=True)
 
@@ -763,6 +772,63 @@ class MainWindow(QMainWindow):
         info(self, "Import finished", f"Imported {rep.buys} buys and {rep.sells} sells into {p.name}."
              + (f"\n\nSkipped {len(rep.skipped)} row(s):\n{details}" if rep.skipped else ""))
 
+    # ------------------------------------------------------------------ profiles
+    def update_profiles(self) -> None:
+        store, profile = self.ctx.profiles, self.ctx.profile
+        if store is None or profile is None:
+            self.header.set_profiles([], None)
+            return
+        self.ctx.profile = profile = store.get(profile.id) or profile
+        self.header.set_profiles([(p.id, p.name) for p in store.list()], profile.id)
+        self.setWindowTitle(f"Trailhead — {profile.name}" if store.is_multi() else "Trailhead")
+
+    def switch_profile(self, profile_id: str) -> None:
+        if self.ctx.profile is not None and profile_id != self.ctx.profile.id:
+            self.profile_switch_requested.emit(profile_id)
+
+    def add_profile(self) -> None:
+        from .dialogs.profile_dialog import AddProfileDialog
+
+        if self.ctx.profiles is None or self.ctx.profile is None:
+            return
+        dlg = AddProfileDialog(self.ctx.profiles, self.ctx.profile, parent=self)
+        if dlg.exec() and dlg.result is not None:
+            self.update_profiles()
+            self.switch_profile(dlg.result.id)
+
+    def rename_profile(self) -> None:
+        from .dialogs.profile_dialog import RenameProfileDialog
+
+        if self.ctx.profiles is None or self.ctx.profile is None:
+            return
+        if RenameProfileDialog(self.ctx.profiles, self.ctx.profile, parent=self).exec():
+            self.update_profiles()
+
+    def remove_profile(self) -> None:
+        from ..data.backup import BackupError
+        from ..data.profiles import ProfileError, final_backup
+        from .dialogs.profile_dialog import RemoveProfileDialog
+
+        store, current = self.ctx.profiles, self.ctx.profile
+        if store is None or current is None or not store.is_multi():
+            return
+        dlg = RemoveProfileDialog(store, current, parent=self)
+        if not dlg.exec() or dlg.choice is None:
+            return
+        victim = dlg.choice
+        if not confirm(self, "Remove profile", f"Remove {victim.name} and all of their portfolios?\n\n"
+                       "A final backup is saved first.", ok_text="Remove", danger=True):
+            return
+        try:
+            saved = final_backup(store, victim)
+            store.remove(victim.id, current_id=current.id)
+        except (BackupError, ProfileError, OSError) as e:
+            info(self, "Profile not removed", f"Nothing was deleted.\n\n{e}")
+            return
+        self.update_profiles()
+        self.ctx.toast("Profile removed", f"{victim.name}. Final backup: {saved}" if saved else victim.name,
+                       "success")
+
     # ------------------------------------------------------------------ geometry
     def _restore_geometry(self) -> None:
         g = self.ctx.repos.settings.get("ui.window_geometry")
@@ -775,6 +841,7 @@ class MainWindow(QMainWindow):
                                     base64.b64encode(bytes(self.saveGeometry().data())).decode())
 
     def closeEvent(self, e) -> None:  # noqa: N802
+        self.is_closed = True
         try:
             self.save_geometry()
             if not getattr(self, "skip_close_backup", False):

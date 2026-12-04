@@ -1,4 +1,4 @@
-"""Top header bar: portfolio switcher, price status, refresh, bell, Cash, New Trade."""
+"""Top header bar: portfolio switcher, price status, refresh, profile, bell, Cash, New Trade."""
 
 from __future__ import annotations
 
@@ -17,6 +17,10 @@ class Header(QFrame):
     cash_clicked = Signal()
     new_trade_clicked = Signal()
     switch_requested = Signal(str)  # page key
+    profile_requested = Signal(str)  # profile id
+    add_profile_clicked = Signal()
+    rename_profile_clicked = Signal()
+    remove_profile_clicked = Signal()
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -41,6 +45,16 @@ class Header(QFrame):
         self.refresh_btn.clicked.connect(self.refresh_clicked.emit)
         h.addWidget(self.refresh_btn)
         h.addStretch(1)
+        self.profile_btn = QPushButton()
+        self.profile_btn.setObjectName("profileChip")
+        self.profile_btn.setProperty("variant", "ghost")
+        self.profile_btn.setIcon(theme.icon("user", theme.palette().text_muted, 16))
+        self.profile_btn.setIconSize(QSize(16, 16))
+        self.profile_btn.setToolTip("Profile: whose portfolios these are")
+        self._profile_menu = QMenu(self)
+        self.profile_btn.setMenu(self._profile_menu)
+        self.profile_btn.hide()
+        h.addWidget(self.profile_btn)
         self.bell = BellButton()
         self.bell.clicked.connect(self.bell_clicked.emit)
         h.addWidget(self.bell)
@@ -58,6 +72,27 @@ class Header(QFrame):
         self._menu.clear()
         for key, text in items:
             self._menu.addAction(text, lambda k=key: self.switch_requested.emit(k))
+
+    def set_profiles(self, items: list[tuple[str, str]], current: str | None) -> None:
+        """items: (id, name). Hidden when there are no profiles (started with --db)."""
+        self.profile_btn.setVisible(bool(items))
+        m = self._profile_menu
+        m.clear()
+        if not items:
+            return
+        self.profile_btn.setText(next((n for i, n in items if i == current), ""))
+        for pid, name in items:
+            a = m.addAction(name, lambda k=pid: self.profile_requested.emit(k))
+            a.setCheckable(True)
+            a.setChecked(pid == current)
+        m.addSeparator()
+        m.addAction(theme.icon("user-plus", theme.palette().text_muted, 16), "Add profile…",
+                    self.add_profile_clicked.emit)
+        m.addAction(theme.icon("pencil", theme.palette().text_muted, 16), "Rename profile…",
+                    self.rename_profile_clicked.emit)
+        rm = m.addAction(theme.icon("trash-2", theme.palette().text_muted, 16), "Remove a profile…",
+                         self.remove_profile_clicked.emit)
+        rm.setEnabled(len(items) > 1)
 
     def set_type_labels(self, entry_label: str, cash_label: str) -> None:
         """The primary and Cash buttons are named for the current portfolio type (New Trade / New Account …)."""

@@ -14,6 +14,7 @@ from .data.repo import Repos
 
 if TYPE_CHECKING:
     from .alerts.service import AlertService
+    from .data.profiles import Profile, ProfileStore
     from .market.service import MarketService
 
 
@@ -36,6 +37,8 @@ class AppContext:
     today_fn: Callable[[], date] = date.today
     market: MarketService | None = None
     alerts: AlertService | None = None
+    profile: Profile | None = None  # None when the app was started with --db
+    profiles: ProfileStore | None = None
     extras: dict[str, Any] = field(default_factory=dict)
 
     def today(self) -> date:

@@ -50,6 +50,74 @@ def build_window(ctx):
     return MainWindow(ctx)
 
 
+class Session:
+    """The open profile: its context and window. Switching opens the other profile in a new window, in the same
+    place on screen, then closes this one (which saves its state and daily backup) and its database."""
+
+    def __init__(self, store):
+        self.store = store
+        self.ctx = None
+        self.win = None
+
+    def open(self, profile, geometry=None) -> None:
+        from PySide6.QtCore import QTimer
+
+        from .data.profiles import create_profile_db
+
+        path = create_profile_db(self.store, profile)
+        log.info("Profile %s: %s", profile.name, path)
+        ctx = create_context(path)
+        ctx.profile, ctx.profiles = profile, self.store
+        try:
+            win = build_window(ctx)
+        except Exception:
+            ctx.repos.conn.close()
+            raise
+        if geometry is not None:
+            win.restoreGeometry(geometry)
+        win.profile_switch_requested.connect(self.switch)
+        win.show()
+        QTimer.singleShot(300, win, win.startup)  # dropped if the window is gone by then
+        self.store.set_last(profile.id)
+        self.ctx, self.win = ctx, win
+
+    def switch(self, profile_id: str) -> None:
+        from PySide6.QtCore import Qt, QThreadPool
+        from PySide6.QtGui import QGuiApplication
+
+        profile = self.store.get(profile_id)
+        if profile is None or self.win is None:
+            return
+        old_ctx, old_win = self.ctx, self.win
+        QGuiApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
+        try:
+            # A price refresh or lookup still running would report to the old window and database.
+            QThreadPool.globalInstance().waitForDone(20_000)
+            QApplication.processEvents()
+            try:
+                self.open(profile, old_win.saveGeometry())
+            except Exception as e:
+                log.exception("Could not open profile %s", profile.name)
+                from .ui.dialogs.base import info
+
+                info(old_win, "Profile not opened", f"Could not open {profile.name}.\n\n{e}")
+                return
+            # Its widgets may still save state (column layouts are saved after a short delay), so the old
+            # database stays open until the window is gone.
+            conn = old_ctx.repos.conn
+            old_win.destroyed.connect(lambda *_: conn.close())
+            old_win.close()
+            old_win.deleteLater()
+        finally:
+            QGuiApplication.restoreOverrideCursor()
+
+    def close(self) -> None:
+        if self.win is not None and self.win.isVisible():
+            self.win.close()
+        if self.ctx is not None:
+            self.ctx.repos.conn.close()
+
+
 def run(args: argparse.Namespace, qt_args: list[str]) -> int:
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
     app = create_app(qt_args)
@@ -60,20 +128,40 @@ def run(args: argparse.Namespace, qt_args: list[str]) -> int:
         win.show()
         return app.exec()
 
-    from .data.db import default_db_path
+    if args.db:
+        db_path = Path(args.db)
+        log.info("Database: %s", db_path)
+        ctx = create_context(db_path)
+        win = build_window(ctx)
+        win.show()
+        from PySide6.QtCore import QTimer
 
-    if not args.db:
-        from .data.legacy import migrate_legacy_dirs
+        QTimer.singleShot(300, win.startup)
+        code = app.exec()
+        ctx.repos.conn.close()
+        return code
 
-        migrate_legacy_dirs()
-    db_path = Path(args.db) if args.db else default_db_path()
-    log.info("Database: %s", db_path)
-    ctx = create_context(db_path)
-    win = build_window(ctx)
-    win.show()
-    from PySide6.QtCore import QTimer
+    from .data.db import default_data_dir
+    from .data.legacy import migrate_legacy_dirs
+    from .data.profiles import ProfileError, ProfileStore
 
-    QTimer.singleShot(300, win.startup)
+    migrate_legacy_dirs()
+    try:
+        store = ProfileStore(default_data_dir())
+    except ProfileError as e:
+        from .ui.dialogs.base import info
+
+        info(None, "Trailhead can't start", str(e))
+        return 1
+    profile = store.last
+    if getattr(args, "profile", None):
+        profile = store.find(args.profile)
+        if profile is None:
+            names = ", ".join(p.name for p in store.list())
+            log.error("No profile called %r (profiles: %s)", args.profile, names)
+            return 2
+    session = Session(store)
+    session.open(profile)
     code = app.exec()
-    ctx.repos.conn.close()
+    session.close()
     return code
