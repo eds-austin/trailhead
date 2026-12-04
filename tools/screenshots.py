@@ -327,6 +327,41 @@ def header(s: Session) -> None:
     save(grab(h, QRect(0, 0, right, h.height())), "header")
 
 
+@shot("profile-menu")
+def profile_menu(s: Session) -> None:
+    """The right end of the header with the profile menu open under the profile name: two made-up profiles."""
+    from trailhead.data.profiles import DEFAULT_ID, ProfileStore
+
+    store = ProfileStore(s.ctx.db_path.parent / "profiles-data")
+    store.rename(DEFAULT_ID, "Alex")
+    store.add("Mom")
+    s.ctx.profiles, s.ctx.profile = store, store.get(DEFAULT_ID)
+    s.portfolio(sample_data.SWING)
+    s.win.update_profiles()
+    settle()
+    h = s.win.header
+    chip = within(h.profile_btn, h)
+    left = chip.left() - 16
+    bar = grab(h, QRect(left, 0, h.width() - left, h.height()))
+    menu = h.profile_btn.menu()
+    menu.popup(h.mapToGlobal(chip.bottomLeft()))
+    settle()
+    items = menu.grab()
+    menu.close()
+    dpr = bar.devicePixelRatio()
+    gap = 4
+    w = max(bar.width() / dpr, chip.left() - left + items.width() / items.devicePixelRatio())
+    hgt = h.height() + gap + items.height() / items.devicePixelRatio() + 12
+    out = QPixmap(int(w * dpr), int(hgt * dpr))
+    out.setDevicePixelRatio(dpr)
+    out.fill(QColor(tokens.DARK.bg))
+    p = QPainter(out)
+    p.drawPixmap(QPoint(0, 0), bar)
+    p.drawPixmap(QPoint(chip.left() - left, h.height() + gap), items)
+    p.end()
+    save(out, "profile-menu")
+
+
 def dashboard_body(s: Session) -> QWidget:
     """The Dashboard's scrolled content in a narrow window. Grabbing it shows all of it, not only the part
     scrolled into view."""

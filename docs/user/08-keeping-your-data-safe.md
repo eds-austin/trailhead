@@ -1,8 +1,8 @@
 # 8. Keeping your data safe
 
-Everything you enter in Trailhead lives in one file on your computer. Nothing is stored online, which means nobody
+Everything you enter in Trailhead lives in a file on your computer. Nothing is stored online, which means nobody
 else has your trading history, and also that nobody else can recover it for you. This chapter covers backups,
-restoring, and moving data in and out of Trailhead.
+restoring, keeping someone else's portfolios separate from yours, and moving data in and out of Trailhead.
 
 ## Where your data lives
 
@@ -14,12 +14,19 @@ Trailhead keeps all of your portfolios, trades, settings and downloaded prices i
 
 You don't need to open it or know its format. Back it up, and you've backed up everything.
 
+Each profile you add (see "Keep someone else's portfolios separate", below) has a database of its own, in a
+`profiles` folder next to this one.
+
 ## Automatic backups
 
 Trailhead backs up the database once a day while it's running, and again every time you close it. Backups go to
 **Trailhead Backups** in your Documents folder, one dated file each, and Trailhead keeps the newest 30.
 
 If the folder isn't available, for example because the NAS is offline, Trailhead skips the backup and tells you.
+
+Each profile backs up to its own folder: your first profile to **Trailhead Backups**, and each profile you add to a
+folder named after it inside that one, such as **Trailhead Backups/Mom**. The folder is a setting of the profile, so
+it stays put if you rename the profile.
 
 ### Choose where backups go
 
@@ -43,7 +50,7 @@ rotation, choose **File ▸ Backup as…**.
 Restoring replaces everything in Trailhead with a backup.
 
 > [!WARNING]
-> Restoring replaces all of your current data, not just one portfolio. Anything entered since the backup was made is
+> Restoring replaces all of the open profile's data, not just one portfolio. Anything entered since the backup was made is
 > gone from the app. Trailhead saves a safety copy of the current data first, in a **pre-restore** folder inside your
 > backup folder, so you can go back if you restored the wrong file.
 
@@ -55,9 +62,55 @@ Restoring replaces everything in Trailhead with a backup.
 A message confirms the restore and says where the safety copy is. A backup from an older version of Trailhead is
 upgraded as it's restored.
 
+## Keep someone else's portfolios separate
+
+If you also track someone else's investments, such as a parent's, give them a profile of their own. A profile is a
+separate set of portfolios with its own database, settings, alerts, Discord webhook and backups. Nothing is shared
+between profiles: their trades never appear on your Dashboard, in your open risk or in your alerts, and yours never
+appear in theirs.
+
+The window shows one profile at a time. Your name at the top right of the header, next to the bell, says which one
+is open and opens the profile menu.
+
+![The right end of the header with the profile menu open under the name Alex: the profiles Alex (ticked) and Mom, then Add profile…, Rename profile… and Remove a profile…](images/profile-menu.png "The profile menu. The tick marks the open profile; choose another name to switch.")
+
+### Add a profile
+
+1. Click the profile name at the top right of the header. Until you name it, your own profile is called **Me**.
+2. Choose **Add profile…**.
+3. In **Name**, enter the person's name.
+4. The first time you add a profile, **Your profile** asks what to call yours. Enter your name, or leave it as Me.
+5. Click **Add profile**.
+
+Trailhead switches to the new profile, which has no portfolios yet. The window title now shows whose portfolios are
+open, for example "Trailhead — Mom". Set the profile up as in Chapter 2.
+
+> [!NOTE]
+> A new profile starts with Trailhead's default settings. Your Discord webhook isn't copied, so the new profile's
+> alerts only reach Discord after you enter a webhook in its **Settings** (Ctrl+,). Enter yours to get both
+> profiles' alerts in the same channel.
+
+### Switch between profiles
+
+Click the profile name at the top right and choose the profile. Trailhead saves the profile you're leaving and backs it
+up, then opens the other in the same window position. The next time you start Trailhead, it opens the
+profile you used last.
+
+### Rename or remove a profile
+
+- To rename the open profile, choose **Rename profile…** from the profile menu.
+- To remove a profile, choose **Remove a profile…**, pick it in **Profile**, click **Remove profile**, and confirm.
+  The open profile can't be removed: switch to another one first.
+
+> [!WARNING]
+> Removing a profile deletes its portfolios, settings and alerts from Trailhead. A final backup is saved first, in a
+> **removed** folder inside that profile's backup folder. To get the profile back, add a new profile and restore that
+> backup into it.
+
 ## Move a portfolio with JSON
 
-To move one portfolio between computers, or share it, export it as JSON on one and import it on the other.
+To move one portfolio between computers or profiles, or share it, export it as JSON from one and import it into the
+other.
 
 ### Export a portfolio
 
