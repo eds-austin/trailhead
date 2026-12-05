@@ -90,7 +90,7 @@ jobs:
           foreach ($file in @("$app\Trailhead.exe", $setup.FullName)) {
             $info = (Get-Item $file).VersionInfo
             $info | Format-List ProductName, ProductVersion, FileVersion, FileDescription, CompanyName, LegalCopyright
-            if ($info.ProductName -ne "Trailhead" -or $info.ProductVersion -ne $version) {
+            if ("$($info.ProductName)".Trim() -ne "Trailhead" -or "$($info.ProductVersion)".Trim() -ne $version) {  # Inno pads them with spaces
               throw "$file has version details '$($info.ProductName)' '$($info.ProductVersion)', expected Trailhead $version"
             }
           }
