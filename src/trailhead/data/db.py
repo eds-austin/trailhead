@@ -23,6 +23,11 @@ def default_data_dir() -> Path:
     return Path(platformdirs.user_data_dir(APP_DIR_NAME, appauthor=False))
 
 
+def default_cache_dir() -> Path:
+    """Disposable files. No app author, so Windows gets %LOCALAPPDATA%\\Trailhead\\Cache, not Trailhead\\Trailhead."""
+    return Path(platformdirs.user_cache_dir(APP_DIR_NAME, appauthor=False))
+
+
 def default_db_path() -> Path:
     return default_data_dir() / "portfolio.db"
 

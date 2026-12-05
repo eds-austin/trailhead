@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import sys
 import threading
 
 from PySide6.QtWidgets import QApplication, QSystemTrayIcon
@@ -23,11 +24,23 @@ class Notifier:
             try:
                 from desktop_notifier import DesktopNotifierSync
 
-                self._backend = DesktopNotifierSync(app_name=self.app_name)
+                self._backend = DesktopNotifierSync(app_name=self.app_name, **self._icon_kwargs())
             except Exception:
                 log.info("desktop-notifier unavailable; using tray fallback", exc_info=True)
                 self._failed = True
         return self._backend
+
+    @staticmethod
+    def _icon_kwargs() -> dict:
+        """Windows registers the toast sender with this icon; without one it shows the Python logo."""
+        if sys.platform != "win32":
+            return {}
+        from desktop_notifier import Icon
+
+        from ..data.db import default_cache_dir
+        from ..ui.theme import app_icon_png
+
+        return {"app_icon": Icon(path=app_icon_png(default_cache_dir() / "app-icon-256.png"))}
 
     def notify(self, title: str, body: str, critical: bool = False) -> None:
         """Send from a background thread; fall back to the tray icon if the backend fails."""

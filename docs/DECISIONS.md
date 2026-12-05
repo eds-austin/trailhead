@@ -576,3 +576,19 @@ Choices made where PLAN.md / DESIGN_SYSTEM.md were silent or ambiguous.
     reviewers may reject; forbid AI-written manifests and submissions; want some release history; and prefer
     portals to `--filesystem=home`.
   - The KDE 6.11 SDK's pip has no `--exec-prefix`; the wheel generator no longer passes it.
+- **Windows distribution (2026-12-05).** Trailhead ships for Windows as an Inno Setup installer around the
+  PyInstaller one-folder build, built and smoke-tested on a GitHub Windows runner by the same tag-triggered workflow
+  as the Flatpak, so one tag publishes both. Eric chose an installer over a zip or MSIX (2026-12-04).
+  - Per-user (`PrivilegesRequired=lowest`): `%LOCALAPPDATA%\Programs\Trailhead`, no administrator prompt, which
+    also keeps an unsigned installer to a single SmartScreen warning. The data stays in `%LOCALAPPDATA%\Trailhead`
+    and Documents, and the uninstaller removes only the program, its cache and its notification registration.
+  - Unsigned for now: SmartScreen says "Windows protected your PC"; the release notes say how to get past it.
+  - The app sets its AppUserModelID to the app ID, and the Start menu shortcut carries the same one, so a pinned
+    taskbar icon and the running window stay one button.
+  - Windows toasts register their sender with an icon; desktop-notifier's default is the Python logo, so the app
+    hands it a PNG rendered from the app icon (Windows can't use the SVG).
+  - The cache folder now has no app author, so on Windows it is `%LOCALAPPDATA%\Trailhead\Cache` rather than
+    `Trailhead\Trailhead\Cache`. Linux is unchanged.
+  - A hidden `--quit-after SECONDS` lets the smoke test start the installed app on demo data and expect it to exit 0
+    by itself. A windowed build that crashes shows a message box and never exits, so the test has a time limit.
+  - Python 3.13, matching the Linux installs; no openpyxl, as in the Flatpak.
