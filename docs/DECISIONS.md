@@ -592,3 +592,7 @@ Choices made where PLAN.md / DESIGN_SYSTEM.md were silent or ambiguous.
   - A hidden `--quit-after SECONDS` lets the smoke test start the installed app on demo data and expect it to exit 0
     by itself. A windowed build that crashes shows a message box and never exits, so the test has a time limit.
   - Python 3.13, matching the Linux installs; no openpyxl, as in the Flatpak.
+- **Version details in the Windows .exe (2026-12-05).** `Trailhead.exe` carries a version resource built by the
+  PyInstaller spec from `pyproject.toml` (product and company name, version, copyright), so Properties ▸ Details and
+  Task Manager show "Trailhead" and its version instead of nothing. The installer carries the same. The release
+  workflow's smoke test checks both. Code signing was considered and skipped for now (Eric, 2026-12-05).
