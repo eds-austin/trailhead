@@ -1,9 +1,9 @@
 # Flatpak manifest — build from the repo root:
 #   flatpak install --user flathub org.kde.Sdk//6.11 io.qt.PySide.BaseApp//6.11 org.flatpak.Builder
-#   flatpak run org.flatpak.Builder --user --install --force-clean build-dir packaging/flatpak/io.github.trailhead.Trailhead.yml
-#   flatpak run io.github.trailhead.Trailhead
+#   flatpak run org.flatpak.Builder --user --install --force-clean build-dir packaging/flatpak/io.github.eds_austin.Trailhead.yml
+#   flatpak run io.github.eds_austin.Trailhead
 # Regenerate python3-deps.json after dependency changes:  uv run python packaging/flatpak/gen_python_deps.py
-app-id: io.github.trailhead.Trailhead
+app-id: io.github.eds_austin.Trailhead
 runtime: org.kde.Platform
 runtime-version: "6.11"
 sdk: org.kde.Sdk
@@ -27,10 +27,10 @@ modules:
     buildsystem: simple
     build-commands:
       - pip3 install --no-deps --no-build-isolation --no-index --prefix=${FLATPAK_DEST} .
-      - install -Dm644 packaging/linux/io.github.trailhead.Trailhead.desktop ${FLATPAK_DEST}/share/applications/io.github.trailhead.Trailhead.desktop
-      - install -Dm644 packaging/linux/io.github.trailhead.Trailhead.metainfo.xml ${FLATPAK_DEST}/share/metainfo/io.github.trailhead.Trailhead.metainfo.xml
-      - install -Dm644 packaging/icons/io.github.trailhead.Trailhead.svg ${FLATPAK_DEST}/share/icons/hicolor/scalable/apps/io.github.trailhead.Trailhead.svg
-      - for s in 64 128 256 512; do install -Dm644 packaging/icons/$s.png ${FLATPAK_DEST}/share/icons/hicolor/${s}x${s}/apps/io.github.trailhead.Trailhead.png; done
+      - install -Dm644 packaging/linux/io.github.eds_austin.Trailhead.desktop ${FLATPAK_DEST}/share/applications/io.github.eds_austin.Trailhead.desktop
+      - install -Dm644 packaging/linux/io.github.eds_austin.Trailhead.metainfo.xml ${FLATPAK_DEST}/share/metainfo/io.github.eds_austin.Trailhead.metainfo.xml
+      - install -Dm644 packaging/icons/io.github.eds_austin.Trailhead.svg ${FLATPAK_DEST}/share/icons/hicolor/scalable/apps/io.github.eds_austin.Trailhead.svg
+      - for s in 64 128 256 512; do install -Dm644 packaging/icons/$s.png ${FLATPAK_DEST}/share/icons/hicolor/${s}x${s}/apps/io.github.eds_austin.Trailhead.png; done
     sources:
       - type: dir
         path: ../..

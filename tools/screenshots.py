@@ -1,6 +1,6 @@
 """Take the user manual's screenshots from the made-up sample data, without showing a window.
 
-    uv run python tools/screenshots.py            # → docs/user/images/*.png
+    uv run python tools/screenshots.py            # → docs/user/images/*.png, packaging/screenshots/store-*.png
     uv run python tools/screenshots.py --only trade-dialog-buy
 
 Each shot opens the app on a fresh copy of tools/sample_data.py's database, drives it to one state, and saves a
@@ -37,6 +37,8 @@ from trailhead.app import create_app, create_context  # noqa: E402
 from trailhead.ui.theme import tokens  # noqa: E402
 
 OUT = ROOT / "docs" / "user" / "images"
+STORE = ROOT / "packaging" / "screenshots"  # whole-window shots for the AppStream metainfo (software centres)
+STORE_WINDOW = (1440, 900)  # 2880×1800 at 2×; narrower windows cut the summary cards' subtitles short
 WINDOW = tuple(int(x) for x in os.environ.get("SHOT_WINDOW", "1480x920").split("x"))
 SHOTS: dict[str, Callable] = {}
 
@@ -129,9 +131,9 @@ def markers(pm: QPixmap, points: list[tuple[int, QPoint]]) -> QPixmap:
     return pm
 
 
-def save(pm: QPixmap, name: str) -> None:
-    OUT.mkdir(parents=True, exist_ok=True)
-    path = OUT / f"{name}.png"
+def save(pm: QPixmap, name: str, folder: Path = OUT) -> None:
+    folder.mkdir(parents=True, exist_ok=True)
+    path = folder / f"{name}.png"
     pm.save(str(path), "PNG")
     print(f"{path.relative_to(ROOT)}  {pm.width()}×{pm.height()}  {path.stat().st_size // 1024} KB")
 
@@ -583,6 +585,58 @@ def settings_dialog(s: Session) -> None:
     settle()
     save(grab(dlg), "settings-dialog")
     dlg.reject()
+
+
+# ---------------------------------------------------------------------------------------------- store (metainfo)
+def store_window(s: Session, page: str | None = None):
+    """The whole window at the store size, on a portfolio (by name) or the Dashboard."""
+    s.win.resize(*STORE_WINDOW)
+    settle()
+    if page is None:
+        s.win.show_page("dashboard")
+        settle(12)
+        return None
+    return s.portfolio(page)
+
+
+@shot("store-positions")
+def store_positions(s: Session) -> None:
+    """Swing trades with NVDA selected: summary cards, the positions table and the detail pane's chart and ladder."""
+    tab = store_window(s, sample_data.SWING)
+    nv = row_of(tab, "NVDA")
+    tab.view.setCurrentIndex(nv)
+    tab._on_position_activated(nv)
+    settle()
+    rows = tab.view.header().height() + 5 * tab.view.rowHeight(nv) + 8  # all five open positions
+    toolbar = within(tab.view, tab.splitter.widget(0)).top()
+    total = sum(tab.splitter.sizes())
+    tab.splitter.setSizes([toolbar + rows, total - toolbar - rows])
+    settle(12)
+    save(grab(s.win), "store-positions", STORE)
+
+
+@shot("store-dashboard")
+def store_dashboard(s: Session) -> None:
+    store_window(s)
+    save(grab(s.win), "store-dashboard", STORE)
+
+
+@shot("store-performance")
+def store_performance(s: Session) -> None:
+    tab = store_window(s, sample_data.SWING)
+    tab.view_mode.set_value("performance")
+    tab.group_by.set_value("strategy")
+    settle()
+    save(grab(s.win), "store-performance", STORE)
+
+
+@shot("store-holdings")
+def store_holdings(s: Session) -> None:
+    tab = store_window(s, sample_data.LONG_TERM)
+    s.win.sidebar.set_collapsed(True)  # room for the income columns
+    tab.view.expand(row_of(tab, "KO"))  # its buy and the dividends it paid
+    settle(12)
+    save(grab(s.win), "store-holdings", STORE)
 
 
 def main() -> None:

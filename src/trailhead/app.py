@@ -19,7 +19,7 @@ def create_app(qt_args: list[str] | None = None) -> QApplication:
     app.setApplicationName(APP_NAME)
     app.setApplicationDisplayName("Trailhead")
     app.setOrganizationName(APP_NAME)
-    app.setDesktopFileName("io.github.trailhead.Trailhead")  # matches the .desktop file
+    app.setDesktopFileName("io.github.eds_austin.Trailhead")  # matches the .desktop file
     theme.apply_theme(app)
     from PySide6.QtGui import QIcon
 

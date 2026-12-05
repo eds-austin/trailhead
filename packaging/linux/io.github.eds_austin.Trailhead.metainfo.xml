@@ -1,0 +1,97 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>io.github.eds_austin.Trailhead</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>GPL-3.0-or-later AND OFL-1.1 AND ISC</project_license>
+  <name>Trailhead</name>
+  <summary>Track stock trades in R multiples</summary>
+  <developer id="io.github.eds_austin">
+    <name>Eric Stager</name>
+  </developer>
+  <description>
+    <p>
+      Trailhead tracks your stock trades in R multiples and keeps you to your exit plan. Every position is measured
+      against its initial stop. Trailhead tells you when to take profits, when to move the stop and how much is at
+      risk, so you can trade the plan instead of going with your gut.
+    </p>
+    <p>
+      It doesn't place trades or connect to a broker: every action is a suggestion until you confirm it.
+    </p>
+    <ul>
+      <li>Each buy is a lot with its own stop and an exit ladder that sells in quarters at fixed R milestones</li>
+      <li>Position sizing from your risk per trade, and the total open risk across positions</li>
+      <li>Win rate, expectancy, profit factor and SQN, by strategy, time frame or exit plan</li>
+      <li>Long and short positions, with charts showing the stop, the targets and your trades</li>
+      <li>Long-term holdings with dividends and yield on cost, and cash accounts with interest</li>
+      <li>A Dashboard with totals, cumulative P/L and allocation across all your portfolios</li>
+      <li>Prices from Yahoo Finance, or entered by hand</li>
+      <li>Alerts on the desktop or in Discord, automatic backups, and separate profiles for other people's portfolios</li>
+      <li>A demo with made-up portfolios to look around in first</li>
+    </ul>
+  </description>
+  <!-- Whole-window shots taken by tools/screenshots.py from the invented sample data (the demo). -->
+  <screenshots>
+    <screenshot type="default">
+      <caption>A swing-trading portfolio: summary cards, open positions, and the exit ladder of the selected one</caption>
+      <image type="source" width="2880" height="1800">https://raw.githubusercontent.com/eds-austin/trailhead/main/packaging/screenshots/store-positions.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>The Dashboard: every portfolio's value and P/L together</caption>
+      <image type="source" width="2880" height="1800">https://raw.githubusercontent.com/eds-austin/trailhead/main/packaging/screenshots/store-dashboard.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>Closed trades compared by strategy</caption>
+      <image type="source" width="2880" height="1800">https://raw.githubusercontent.com/eds-austin/trailhead/main/packaging/screenshots/store-performance.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>Long-term holdings with dividends and yield</caption>
+      <image type="source" width="2880" height="1800">https://raw.githubusercontent.com/eds-austin/trailhead/main/packaging/screenshots/store-holdings.png</image>
+    </screenshot>
+  </screenshots>
+  <url type="homepage">https://ericstager.com/trailhead/</url>
+  <url type="help">https://ericstager.com/trailhead/guide/</url>
+  <url type="bugtracker">https://github.com/eds-austin/trailhead/issues</url>
+  <url type="vcs-browser">https://github.com/eds-austin/trailhead</url>
+  <launchable type="desktop-id">io.github.eds_austin.Trailhead.desktop</launchable>
+  <provides>
+    <binary>trailhead</binary>
+  </provides>
+  <categories>
+    <category>Office</category>
+    <category>Finance</category>
+  </categories>
+  <keywords>
+    <keyword>stocks</keyword>
+    <keyword>trading</keyword>
+    <keyword>portfolio</keyword>
+    <keyword>R multiple</keyword>
+    <keyword>dividends</keyword>
+  </keywords>
+  <branding>
+    <color type="primary" scheme_preference="light">#9ec5ff</color>
+    <color type="primary" scheme_preference="dark">#1b222c</color>
+  </branding>
+  <requires>
+    <display_length compare="ge">960</display_length>
+  </requires>
+  <supports>
+    <control>pointing</control>
+    <control>keyboard</control>
+  </supports>
+  <content_rating type="oars-1.1"/>
+  <releases>
+    <release version="0.1.0" date="2026-12-05">
+      <description>
+        <p>The first release of Trailhead.</p>
+        <ul>
+          <li>Stock Trading portfolios measured in R multiples, with an exit ladder per lot, position sizing from your risk per trade, and open risk</li>
+          <li>Long and short positions, with stops, targets and trades on each position's chart</li>
+          <li>Statistics and a Performance view by strategy, time frame, exit plan or direction</li>
+          <li>Long-term Holdings with dividends and yield on cost, and Cash portfolios with interest</li>
+          <li>A Dashboard across all portfolios, alerts on the desktop or in Discord, automatic backups, and profiles</li>
+          <li>A demo with made-up portfolios, and a user guide</li>
+        </ul>
+      </description>
+    </release>
+  </releases>
+</component>

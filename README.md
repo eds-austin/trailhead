@@ -56,8 +56,8 @@ Tests run offline (fake / manual market provider) and never touch your real data
 ```bash
 flatpak install --user flathub org.kde.Sdk//6.11 io.qt.PySide.BaseApp//6.11 org.flatpak.Builder
 flatpak run org.flatpak.Builder --user --install --force-clean build-dir \
-    packaging/flatpak/io.github.trailhead.Trailhead.yml
-flatpak run io.github.trailhead.Trailhead
+    packaging/flatpak/io.github.eds_austin.Trailhead.yml
+flatpak run io.github.eds_austin.Trailhead
 ```
 
 After changing dependencies, regenerate the pinned wheel list:
