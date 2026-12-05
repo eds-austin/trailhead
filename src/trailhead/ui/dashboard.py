@@ -412,6 +412,8 @@ class PortfolioTable(QTableWidget):
 
 class DashboardPage(QWidget):
     open_portfolio = Signal(int)
+    new_portfolio = Signal()
+    try_demo = Signal()
 
     def __init__(self, ctx: AppContext, parent=None):
         super().__init__(parent)
@@ -422,8 +424,16 @@ class DashboardPage(QWidget):
         outer = QVBoxLayout(self)
         outer.setContentsMargins(0, 0, 0, 0)
         outer.addWidget(self.stack)
-        self.empty = EmptyState("No portfolios yet", "Create a portfolio to see your totals and charts here.",
-                                icon="layout-dashboard")
+        if ctx.profiles is not None:  # the demo is a profile: not on offer with --db
+            self.empty = EmptyState("No portfolios yet", "Create a portfolio to see your totals and charts here, or "
+                                    "try the demo: three portfolios of made-up trades to look around in.",
+                                    "New portfolio", icon="layout-dashboard",
+                                    secondary=("Try the demo", "flask-conical"))
+        else:
+            self.empty = EmptyState("No portfolios yet", "Create a portfolio to see your totals and charts here.",
+                                    "New portfolio", icon="layout-dashboard")
+        self.empty.action.connect(self.new_portfolio)
+        self.empty.secondary_action.connect(self.try_demo)
         self.stack.addWidget(self.empty)
 
         scroll = QScrollArea()

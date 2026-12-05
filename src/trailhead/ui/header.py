@@ -7,6 +7,7 @@ from PySide6.QtWidgets import QFrame, QHBoxLayout, QMenu, QPushButton
 
 from . import theme
 from .theme import tokens
+from .widgets.badge import Badge
 from .widgets.common import button, icon_button
 from .widgets.status_chip import BellButton, PriceStatusChip
 
@@ -21,6 +22,8 @@ class Header(QFrame):
     add_profile_clicked = Signal()
     rename_profile_clicked = Signal()
     remove_profile_clicked = Signal()
+    demo_clicked = Signal()
+    reset_demo_clicked = Signal()
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -45,6 +48,10 @@ class Header(QFrame):
         self.refresh_btn.clicked.connect(self.refresh_clicked.emit)
         h.addWidget(self.refresh_btn)
         h.addStretch(1)
+        self.demo_badge = Badge("Demo", "info")
+        self.demo_badge.setToolTip("Made-up demo data: the prices never refresh and nothing is backed up")
+        self.demo_badge.hide()
+        h.addWidget(self.demo_badge)
         self.profile_btn = QPushButton()
         self.profile_btn.setObjectName("profileChip")
         self.profile_btn.setProperty("variant", "ghost")
@@ -73,9 +80,11 @@ class Header(QFrame):
         for key, text in items:
             self._menu.addAction(text, lambda k=key: self.switch_requested.emit(k))
 
-    def set_profiles(self, items: list[tuple[str, str]], current: str | None) -> None:
-        """items: (id, name). Hidden when there are no profiles (started with --db)."""
+    def set_profiles(self, items: list[tuple[str, str]], current: str | None, demo: str | None = None) -> None:
+        """items: (id, name); demo: the demo profile's id, if there is one. Hidden when there are no profiles
+        (started with --db)."""
         self.profile_btn.setVisible(bool(items))
+        self.demo_badge.setVisible(bool(items) and demo is not None and demo == current)
         m = self._profile_menu
         m.clear()
         if not items:
@@ -86,6 +95,11 @@ class Header(QFrame):
             a.setCheckable(True)
             a.setChecked(pid == current)
         m.addSeparator()
+        muted = theme.palette().text_muted
+        if demo is None:
+            m.addAction(theme.icon("flask-conical", muted, 16), "Try the demo", self.demo_clicked.emit)
+        elif demo == current:
+            m.addAction(theme.icon("rotate-ccw", muted, 16), "Reset demo…", self.reset_demo_clicked.emit)
         m.addAction(theme.icon("user-plus", theme.palette().text_muted, 16), "Add profile…",
                     self.add_profile_clicked.emit)
         m.addAction(theme.icon("pencil", theme.palette().text_muted, 16), "Rename profile…",
@@ -93,6 +107,10 @@ class Header(QFrame):
         rm = m.addAction(theme.icon("trash-2", theme.palette().text_muted, 16), "Remove a profile…",
                          self.remove_profile_clicked.emit)
         rm.setEnabled(len(items) > 1)
+
+    def set_refresh_enabled(self, enabled: bool, tooltip: str = "Refresh prices (F5)") -> None:
+        self.refresh_btn.setEnabled(enabled)
+        self.refresh_btn.setToolTip(tooltip)
 
     def set_type_labels(self, entry_label: str, cash_label: str) -> None:
         """The primary and Cash buttons are named for the current portfolio type (New Trade / New Account …)."""

@@ -545,3 +545,21 @@ Choices made where PLAN.md / DESIGN_SYSTEM.md were silent or ambiguous.
   - Performance has a fifth Group by option, Direction. To keep the toolbar from overflowing at 1280 px the switch
     says "Strategy × TF" (the table heading keeps the full name) and the R range legend is left out when there is no
     room even for its symbols.
+
+- **Demo (2026-12-04).** A built-in demo: the made-up data the manual's screenshots use, as a profile of its own, so
+  trying Trailhead never touches anyone's real portfolios.
+  - The data lives in `trailhead.demo` (`tools/sample_data.py` is a wrapper). `build_demo(path, today)` moves the
+    sample, written around 2026-12-01, to any day: trades, stops and price anchors by whole weeks (they stay on
+    weekdays), dividends and interest by whole months (interest stays on month ends), and prices carry on flat to
+    today. On 2026-12-01 nothing moves, so the screenshots don't change. It's built on first use, not shipped as a
+    database file, so it always matches the current schema; dates are set when it's built or reset, not on every
+    open, so trades added while trying it stay put.
+  - Real tickers with made-up prices, kept apart from Yahoo by the Manual price source; refresh (button and F5) is
+    off. Fictional tickers would have meant retaking every screenshot.
+  - The profile carries `"demo": true` in profiles.json (at most one; "Demo", or "Demo 2" if the name is taken). Its
+    database sets `demo`, no startup refresh, no desktop or Discord notifications and `backup.auto` false (a new
+    setting: no daily or on-close backup). `--check-alerts` skips it, and removing it saves no final backup.
+  - Try the demo on the empty Dashboard and in the profile menu (until there is a demo); Reset demo… while it's open
+    rebuilds it in a separate file and copies it in with SQLite's backup, so it works with the demo open, then
+    reopens the window. A DEMO badge (info colour) sits beside the profile name, the price chip reads "Made-up
+    prices", and Swing trades starts on Period All, since YTD shows few trades early in a year.

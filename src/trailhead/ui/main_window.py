@@ -36,6 +36,7 @@ log = logging.getLogger(__name__)
 class MainWindow(QMainWindow):
     discord_done = Signal(object)  # str error or None, emitted from the sender thread
     profile_switch_requested = Signal(str)  # profile id; the app opens it in a new window and closes this one
+    demo_reset_requested = Signal(str)  # profile id; the app rebuilds the demo, then reopens it
     is_closed = False
     def __init__(self, ctx: AppContext, parent=None):
         super().__init__(parent)
@@ -83,6 +84,8 @@ class MainWindow(QMainWindow):
             return placeholder_page("Dashboard", "Charts and cross-portfolio totals appear here.")
         page = DashboardPage(self.ctx)
         page.open_portfolio.connect(lambda pid: self.show_page(f"portfolio:{pid}"))
+        page.new_portfolio.connect(self.new_portfolio)
+        page.try_demo.connect(self.open_demo)
         return page
 
     def add_page(self, key: str, widget: QWidget, title: str) -> None:
@@ -272,7 +275,13 @@ class MainWindow(QMainWindow):
         self.header.add_profile_clicked.connect(self.add_profile)
         self.header.rename_profile_clicked.connect(self.rename_profile)
         self.header.remove_profile_clicked.connect(self.remove_profile)
+        self.header.demo_clicked.connect(self.open_demo)
+        self.header.reset_demo_clicked.connect(self.reset_demo)
         self.update_profiles()
+        if self.is_demo:
+            tip = "The demo's prices are made up: they never refresh"
+            self.header.set_refresh_enabled(False, tip)
+            self.actions["refresh"].setEnabled(False)
 
     # Hooks implemented by later phases (market, alerts, backup) are looked up as methods on self.
     def _call(self, name: str, *args) -> None:
@@ -441,8 +450,12 @@ class MainWindow(QMainWindow):
         if self.ctx.setting("refresh.on_startup") and self.ctx.market is not None and self.portfolios:
             self.refresh_prices(quiet=True)
 
+    @property
+    def is_demo(self) -> bool:
+        return bool(self.ctx.setting("demo"))
+
     def refresh_prices(self, quiet: bool = False) -> None:
-        if self.ctx.market is None:
+        if self.ctx.market is None or self.is_demo:
             return
         self._quiet_refresh = quiet
         if not self.ctx.market.refresh():
@@ -500,6 +513,10 @@ class MainWindow(QMainWindow):
 
         from ..market.service import price_status
 
+        if self.is_demo:
+            self.header.chip.set_status("none", "Made-up prices", "The demo's prices are made up and never refresh.\n"
+                                        "Reset the demo (profile menu) to date its trades to today.")
+            return
         state, text, tip = price_status(self.ctx.setting("market.status"), datetime.now(), bool(self.portfolios))
         self.header.chip.set_status(state, text, tip)
 
@@ -649,7 +666,7 @@ class MainWindow(QMainWindow):
         last = self.ctx.setting("backup.last_auto")
         if not force and last == date.today().isoformat():
             return False
-        if not self.portfolios:
+        if not self.portfolios or not self.ctx.setting("backup.auto"):
             return False
         try:
             backup_now(self.ctx.repos.conn, backup_dir(self.ctx.repos), int(self.ctx.setting("backup.keep") or 30))
@@ -779,7 +796,8 @@ class MainWindow(QMainWindow):
             self.header.set_profiles([], None)
             return
         self.ctx.profile = profile = store.get(profile.id) or profile
-        self.header.set_profiles([(p.id, p.name) for p in store.list()], profile.id)
+        self.header.set_profiles([(p.id, p.name) for p in store.list()], profile.id,
+                                 store.demo.id if store.demo else None)
         self.setWindowTitle(f"Trailhead — {profile.name}" if store.is_multi() else "Trailhead")
 
     def switch_profile(self, profile_id: str) -> None:
@@ -795,6 +813,22 @@ class MainWindow(QMainWindow):
         if dlg.exec() and dlg.result is not None:
             self.update_profiles()
             self.switch_profile(dlg.result.id)
+
+    def open_demo(self) -> None:
+        """Switch to the demo, adding it first if there isn't one."""
+        if self.ctx.profiles is None:
+            return
+        demo = self.ctx.profiles.add_demo()
+        self.update_profiles()
+        self.switch_profile(demo.id)
+
+    def reset_demo(self) -> None:
+        if self.ctx.profile is None or not self.ctx.profile.demo:
+            return
+        if confirm(self, "Reset demo", "Build the demo again, dated today?\n\n"
+                   "Anything you've added or changed in the demo is lost. Your own profiles aren't touched.",
+                   ok_text="Reset", danger=False):
+            self.demo_reset_requested.emit(self.ctx.profile.id)
 
     def rename_profile(self) -> None:
         from .dialogs.profile_dialog import RenameProfileDialog
@@ -816,8 +850,9 @@ class MainWindow(QMainWindow):
         if not dlg.exec() or dlg.choice is None:
             return
         victim = dlg.choice
-        if not confirm(self, "Remove profile", f"Remove {victim.name} and all of their portfolios?\n\n"
-                       "A final backup is saved first.", ok_text="Remove", danger=True):
+        question = (f"Remove {victim.name}, the demo? You can add it again from the profile menu." if victim.demo
+                    else f"Remove {victim.name} and all of their portfolios?\n\nA final backup is saved first.")
+        if not confirm(self, "Remove profile", question, ok_text="Remove", danger=True):
             return
         try:
             saved = final_backup(store, victim)

@@ -76,6 +76,7 @@ class Session:
         if geometry is not None:
             win.restoreGeometry(geometry)
         win.profile_switch_requested.connect(self.switch)
+        win.demo_reset_requested.connect(self.reset_demo)
         win.show()
         QTimer.singleShot(300, win, win.startup)  # dropped if the window is gone by then
         self.store.set_last(profile.id)
@@ -110,6 +111,28 @@ class Session:
             old_win.deleteLater()
         finally:
             QGuiApplication.restoreOverrideCursor()
+
+    def reset_demo(self, profile_id: str) -> None:
+        """Rebuild the demo (it stays open while its data is replaced), then reopen it to show the new data."""
+        from PySide6.QtCore import QThreadPool
+
+        from .data.profiles import reset_demo
+
+        profile = self.store.get(profile_id)
+        if profile is None or self.win is None:
+            return
+        QThreadPool.globalInstance().waitForDone(20_000)  # nothing still writing to the old data
+        try:
+            reset_demo(self.store, profile)
+        except Exception as e:
+            log.exception("Could not reset the demo")
+            from .ui.dialogs.base import info
+
+            info(self.win, "Demo not reset", f"The demo is as it was.\n\n{e}")
+            return
+        self.switch(profile_id)
+        if self.ctx is not None:
+            self.ctx.toast("Demo reset", "The made-up trades are dated to today again", "success")
 
     def close(self) -> None:
         if self.win is not None and self.win.isVisible():

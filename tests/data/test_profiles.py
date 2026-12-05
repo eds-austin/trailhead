@@ -1,3 +1,4 @@
+import json
 from decimal import Decimal
 
 import pytest
@@ -7,10 +8,12 @@ from trailhead.data.db import connect
 from trailhead.data.profiles import (
     DEFAULT_ID,
     DEFAULT_NAME,
+    Profile,
     ProfileError,
     ProfileStore,
     create_profile_db,
     final_backup,
+    reset_demo,
 )
 from trailhead.data.repo import Repos
 
@@ -113,3 +116,79 @@ def test_check_alerts_runs_for_each_profile(tmp_path, monkeypatch, capsys):
     out = capsys.readouterr().out
     assert "[Me] Alerts: 0 new" in out and "[Mom] No portfolios yet" in out
     assert main(["--check-alerts", "--no-refresh", "--profile", "nobody"]) == 2
+
+
+# ---------------------------------------------------------------- the demo
+def test_the_demo_is_one_profile_remembered_across_restarts(tmp_path):
+    s = ProfileStore(tmp_path)
+    demo = s.add_demo()
+    assert (demo.name, demo.demo) == ("Demo", True)
+    assert s.add_demo() == demo  # never a second one
+    s.rename(demo.id, "Try it out")
+    again = ProfileStore(tmp_path)
+    assert again.demo == Profile(demo.id, "Try it out", demo.db, True)
+    assert not again.get(DEFAULT_ID).demo
+    assert "demo" not in json.loads(s.path.read_text())["profiles"][0]  # the key is only written when true
+
+
+def test_the_demo_takes_another_name_if_someone_is_called_demo(tmp_path):
+    s = ProfileStore(tmp_path)
+    s.add("Demo")
+    assert s.add_demo().name == "Demo 2"
+
+
+def test_the_demo_database_is_made_up_data_kept_offline(tmp_path):
+    s = ProfileStore(tmp_path)
+    path = create_profile_db(s, s.add_demo())
+    r = Repos.open(connect(path))
+    try:
+        assert len(r.portfolios.list()) == 3
+        get = r.settings.get
+        assert get("demo") is True
+        assert get("market.provider") == "manual"  # real quotes never mix with the made-up ones
+        assert (get("refresh.on_startup"), get("alerts.desktop"), get("backup.auto")) == (False, False, False)
+        assert get("alerts.discord.webhook") == ""
+        assert get("backup.dir") is None  # no backup folder of its own
+        assert get("market.status")["source"] == "Demo data (made-up prices)"
+    finally:
+        r.conn.close()
+    assert not (tmp_path / "Trailhead Backups").exists()
+
+
+def test_reset_rebuilds_the_demo_and_drops_what_was_added(tmp_path):
+    s = ProfileStore(tmp_path)
+    demo = s.add_demo()
+    path = create_profile_db(s, demo)
+    r = Repos.open(connect(path))
+    r.portfolios.create(Portfolio(None, "Tried this", Decimal(1000)))
+    assert reset_demo(s, demo) == path  # while the demo is still open, as it is in the app
+    try:
+        assert "Tried this" not in [p.name for p in r.portfolios.list()]
+        assert len(r.portfolios.list()) == 3
+        assert r.settings.get("demo") is True
+    finally:
+        r.conn.close()
+    assert sorted(f.name for f in path.parent.iterdir()) == ["demo.db"]  # nothing left over
+    with pytest.raises(ProfileError):
+        reset_demo(s, s.get(DEFAULT_ID))  # never anyone's real data
+
+
+def test_removing_the_demo_needs_no_backup(tmp_path):
+    s = ProfileStore(tmp_path)
+    demo = s.add_demo()
+    create_profile_db(s, demo)
+    assert final_backup(s, demo) is None
+    assert s.remove(demo.id, current_id=DEFAULT_ID)
+    assert s.demo is None
+
+
+def test_check_alerts_skips_the_demo(tmp_path, monkeypatch, capsys):
+    from trailhead.__main__ import main
+
+    monkeypatch.setattr("trailhead.data.db.default_data_dir", lambda: tmp_path)
+    s = ProfileStore(tmp_path)
+    create_profile_db(s, s.get(DEFAULT_ID))
+    create_profile_db(s, s.add_demo())
+    assert main(["--check-alerts", "--no-refresh"]) == 0
+    out = capsys.readouterr().out
+    assert "[Me]" in out and "[Demo]" not in out
