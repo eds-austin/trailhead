@@ -100,7 +100,7 @@ def main() -> int:
         "name": "python3-deps",
         "buildsystem": "simple",
         "build-commands": [
-            "pip3 install --verbose --exec-prefix=${FLATPAK_DEST} --prefix=${FLATPAK_DEST} --no-index "
+            "pip3 install --prefix=${FLATPAK_DEST} --no-index "
             '--find-links="file://${PWD}" --no-build-isolation ' + " ".join(sorted(names))
         ],
         "sources": sources,
