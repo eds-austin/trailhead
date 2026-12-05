@@ -12,9 +12,11 @@ from .common import button, label
 
 class EmptyState(QWidget):
     action = Signal()
+    secondary_action = Signal()
 
     def __init__(self, title: str, body: str, action_text: str | None = None, icon: str = "inbox",
-                 parent: QWidget | None = None):
+                 parent: QWidget | None = None, secondary: tuple[str, str] | None = None):
+        """secondary: (text, icon) of a second, secondary button beside the primary one."""
         super().__init__(parent)
         v = QVBoxLayout(self)
         v.setAlignment(Qt.AlignmentFlag.AlignCenter)
@@ -33,12 +35,18 @@ class EmptyState(QWidget):
         v.addSpacing(tokens.SPACE[1])
         v.addWidget(self.title)
         v.addWidget(self.body)
-        self.button = None
-        if action_text:
+        self.button = self.secondary_button = None
+        if action_text or secondary:
             v.addSpacing(tokens.SPACE[2])
             row = QHBoxLayout()
             row.setAlignment(Qt.AlignmentFlag.AlignCenter)
-            self.button = button(action_text, "primary", icon="plus")
-            self.button.clicked.connect(self.action.emit)
-            row.addWidget(self.button)
+            row.setSpacing(tokens.SPACE[2])
+            if action_text:
+                self.button = button(action_text, "primary", icon="plus")
+                self.button.clicked.connect(self.action.emit)
+                row.addWidget(self.button)
+            if secondary:
+                self.secondary_button = button(secondary[0], "secondary", icon=secondary[1])
+                self.secondary_button.clicked.connect(self.secondary_action.emit)
+                row.addWidget(self.secondary_button)
             v.addLayout(row)

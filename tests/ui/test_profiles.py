@@ -95,3 +95,52 @@ def test_first_add_names_both_profiles(store, qtbot):
     again = AddProfileDialog(store, store.get(DEFAULT_ID))
     qtbot.addWidget(again)
     assert again.current_name is None  # only asked while the first profile is still "Me"
+
+
+# ---------------------------------------------------------------- the demo
+def _menu(win) -> list[str]:
+    return [a.text() for a in win.header.profile_btn.menu().actions() if a.text()]
+
+
+def test_try_the_demo_from_an_empty_dashboard(store, qtbot):
+    session = Session(store)
+    session.open(store.get(DEFAULT_ID))
+    me_win = session.win
+    assert "Try the demo" in _menu(me_win)
+    assert not me_win.header.demo_badge.isVisible()
+    empty = me_win.dashboard.empty
+    assert empty.secondary_button.text() == "Try the demo"
+
+    empty.secondary_button.click()
+    win = session.win
+    assert win is not me_win and session.ctx.profile.demo
+    assert len(session.ctx.repos.portfolios.list()) == 3
+    assert win.header.demo_badge.isVisible() and win.header.profile_btn.text() == "Demo"
+    assert not win.header.refresh_btn.isEnabled() and not win.actions["refresh"].isEnabled()
+    assert win.header.chip._text.text() == "Made-up prices"
+    assert "Reset demo…" in _menu(win) and "Try the demo" not in _menu(win)
+
+    win.switch_profile(DEFAULT_ID)
+    assert "Try the demo" not in _menu(session.win)  # it's in the list of profiles now
+    assert "Demo" in _menu(session.win)
+    assert session.win.header.refresh_btn.isEnabled()
+    session.close()
+
+
+def test_reset_demo_rebuilds_it_and_reopens(store, qtbot, monkeypatch):
+    monkeypatch.setattr("trailhead.ui.main_window.confirm", lambda *a, **k: True)
+    demo = store.add_demo()
+    session = Session(store)
+    session.open(demo)
+    old = session.win
+    session.ctx.repos.portfolios.create(Portfolio(None, "Tried this", max_amount=Decimal(1000)))
+    old.reset_demo()
+    assert session.win is not old and session.ctx.profile == demo
+    assert "Tried this" not in [p.name for p in session.ctx.repos.portfolios.list()]
+    assert len(session.ctx.repos.portfolios.list()) == 3
+    session.close()
+
+
+def test_without_profiles_the_dashboard_offers_no_demo(window):
+    assert window.dashboard.empty.secondary_button is None
+    assert window.dashboard.empty.button.text() == "New portfolio"

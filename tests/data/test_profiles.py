@@ -161,14 +161,14 @@ def test_reset_rebuilds_the_demo_and_drops_what_was_added(tmp_path):
     path = create_profile_db(s, demo)
     r = Repos.open(connect(path))
     r.portfolios.create(Portfolio(None, "Tried this", Decimal(1000)))
-    r.conn.close()
-    assert reset_demo(s, demo) == path
-    r = Repos.open(connect(path))
+    assert reset_demo(s, demo) == path  # while the demo is still open, as it is in the app
     try:
         assert "Tried this" not in [p.name for p in r.portfolios.list()]
         assert len(r.portfolios.list()) == 3
+        assert r.settings.get("demo") is True
     finally:
         r.conn.close()
+    assert sorted(f.name for f in path.parent.iterdir()) == ["demo.db"]  # nothing left over
     with pytest.raises(ProfileError):
         reset_demo(s, s.get(DEFAULT_ID))  # never anyone's real data
 

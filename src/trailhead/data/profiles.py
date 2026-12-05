@@ -227,13 +227,34 @@ def create_profile_db(store: ProfileStore, profile: Profile) -> Path:
 
 
 def reset_demo(store: ProfileStore, profile: Profile) -> Path:
-    """Throw the demo's database away and build it again, dated today. The demo must not be open."""
+    """Replace the demo's data with a fresh copy dated today. Works while the demo is open: the new data is built in a
+    file of its own and copied into the database in one step (SQLite's backup), so a window still holding the
+    database never sees half of it. Reopen the window afterwards to show the new data."""
+    import sqlite3
+
+    from ..demo import build_demo_profile
+
     if not profile.demo:
         raise ProfileError(f"{profile.name} isn't the demo")
     path = store.db_path(profile)
-    for f in (path, Path(str(path) + "-wal"), Path(str(path) + "-shm")):
-        f.unlink(missing_ok=True)  # unlike remove(), a file that can't be deleted stops the reset
-    return create_profile_db(store, profile)
+    if not path.exists():
+        return create_profile_db(store, profile)
+    tmp = path.with_name(path.name + ".new")
+    parts = (tmp, Path(f"{tmp}-wal"), Path(f"{tmp}-shm"))
+    for f in parts:
+        f.unlink(missing_ok=True)
+    try:
+        build_demo_profile(tmp)
+        src, dst = sqlite3.connect(tmp), sqlite3.connect(path, timeout=10)
+        try:
+            src.backup(dst)
+        finally:
+            src.close()
+            dst.close()
+    finally:
+        for f in parts:
+            f.unlink(missing_ok=True)
+    return path
 
 
 def final_backup(store: ProfileStore, profile: Profile) -> Path | None:

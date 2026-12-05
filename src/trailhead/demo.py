@@ -161,6 +161,8 @@ def build_demo_profile(out: Path, today: date | None = None, now: datetime | Non
             r.settings.set(key, value)
         r.settings.set("market.status", {"attempt": now, "success": now, "ok": True, "source": DEMO_SOURCE,
                                          "errors": [], "quotes": 0})
+        swing = next(p for p in r.portfolios.list() if p.name == SWING)
+        r.settings.set(f"ui.tab.{swing.id}", {"period": "ALL"})  # YTD would show few trades early in a year
     finally:
         r.conn.close()
 
