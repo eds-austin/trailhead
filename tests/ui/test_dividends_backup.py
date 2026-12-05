@@ -33,3 +33,12 @@ def test_auto_backup_once_per_day(ctx, window):
     assert not window.auto_backup()
     folder = Path(ctx.setting("backup.dir"))
     assert len(list(folder.glob("portfolio-*.db"))) == 1
+
+
+def test_no_automatic_backup_when_turned_off(ctx, window):
+    """The demo turns them off: its data can always be built again."""
+    ctx.repos.portfolios.create(Portfolio(None, "Swing", D(100000)))
+    ctx.events.portfolios_changed.emit()
+    ctx.repos.settings.set("backup.auto", False)
+    assert not window.auto_backup(force=True)  # not even on close
+    assert not list(Path(ctx.setting("backup.dir")).glob("portfolio-*.db"))

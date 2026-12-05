@@ -45,7 +45,7 @@ def _check_alerts(args: argparse.Namespace) -> int:
     except ProfileError as e:
         print(e, flush=True)
         return 1
-    profiles = store.list()
+    profiles = [p for p in store.list() if not p.demo]  # made-up prices: nothing to alert anyone about
     if args.profile:
         found = store.find(args.profile)
         if found is None:

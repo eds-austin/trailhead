@@ -139,6 +139,32 @@ class _Builder:
         return closes
 
 
+DEMO_SOURCE = "Demo data (made-up prices)"
+DEMO_SETTINGS = {
+    "demo": True,
+    "market.provider": "manual",  # never fetches, so real quotes can't mix with the made-up ones
+    "refresh.on_startup": False,
+    "refresh.auto_minutes": 0,
+    "alerts.desktop": False,
+    "alerts.discord.webhook": "",
+    "backup.auto": False,
+}
+
+
+def build_demo_profile(out: Path, today: date | None = None, now: datetime | None = None) -> None:
+    """The demo profile's database: the demo data, kept away from Yahoo, notifications and backups."""
+    build_demo(out, today)
+    now = (now or datetime.now()).replace(microsecond=0).isoformat()
+    r = Repos.open(connect(out))
+    try:
+        for key, value in DEMO_SETTINGS.items():
+            r.settings.set(key, value)
+        r.settings.set("market.status", {"attempt": now, "success": now, "ok": True, "source": DEMO_SOURCE,
+                                         "errors": [], "quotes": 0})
+    finally:
+        r.conn.close()
+
+
 def build_demo(out: Path, today: date | None = None) -> None:
     """Write the demo data, moved to `today` (default: the real today), into a new database at `out`."""
     out = Path(out)

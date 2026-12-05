@@ -939,6 +939,7 @@ class DividendReviewRepo(_Repo):
 SETTINGS_DEFAULTS: dict[str, Any] = {
     "backup.dir": None,  # resolved at runtime to documents/Trailhead Backups
     "backup.keep": 30,
+    "backup.auto": True,  # the daily and on-close backups; off in the demo
     "refresh.on_startup": True,
     "refresh.auto_minutes": 0,
     "alerts.near_stop_pct": 0.02,

@@ -5,7 +5,7 @@ profile's database. The list of profiles is a small JSON file next to the databa
 
     <data dir>/portfolio.db          the first profile (the database Trailhead has always used)
     <data dir>/profiles/<id>.db      each profile added later
-    <data dir>/profiles.json         names, files, and which profile was used last
+    <data dir>/profiles.json         names, files, which profile was used last, and which one is the demo
 
 Without profiles.json there is one profile, "Me", on portfolio.db, so an existing install needs no migration.
 """
@@ -27,6 +27,7 @@ PROFILES_DIR = "profiles"
 DEFAULT_ID = "default"
 DEFAULT_NAME = "Me"
 DEFAULT_DB = "portfolio.db"
+DEMO_NAME = "Demo"
 MAX_NAME = 40
 
 
@@ -39,6 +40,7 @@ class Profile:
     id: str
     name: str
     db: str  # path relative to the data dir
+    demo: bool = False  # the made-up demo data (trailhead.demo): rebuilt on reset, never backed up or checked
 
     def db_path(self, data_dir: Path) -> Path:
         return data_dir / self.db
@@ -72,7 +74,8 @@ class ProfileStore:
             return
         try:
             raw = json.loads(self.path.read_text(encoding="utf-8"))
-            profiles = [Profile(str(p["id"]), str(p["name"]), str(p["db"])) for p in raw.get("profiles", [])]
+            profiles = [Profile(str(p["id"]), str(p["name"]), str(p["db"]), p.get("demo") is True)
+                        for p in raw.get("profiles", [])]
         except (OSError, ValueError, KeyError, TypeError) as e:
             # Never guess here: falling back to one profile would hide everyone else's portfolios.
             raise ProfileError(f"Could not read the profile list {self.path}: {e}") from e
@@ -99,6 +102,10 @@ class ProfileStore:
     def db_path(self, profile: Profile) -> Path:
         return profile.db_path(self.data_dir)
 
+    @property
+    def demo(self) -> Profile | None:
+        return next((p for p in self._profiles if p.demo), None)
+
     def is_multi(self) -> bool:
         return len(self._profiles) > 1
 
@@ -106,7 +113,8 @@ class ProfileStore:
     def _save(self) -> None:
         self.data_dir.mkdir(parents=True, exist_ok=True)
         data = {"version": 1, "last": self._last,
-                "profiles": [{"id": p.id, "name": p.name, "db": p.db} for p in self._profiles]}
+                "profiles": [{"id": p.id, "name": p.name, "db": p.db, **({"demo": True} if p.demo else {})}
+                             for p in self._profiles]}
         tmp = self.path.with_suffix(".json.part")
         tmp.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
         os.replace(tmp, self.path)
@@ -121,7 +129,7 @@ class ProfileStore:
             raise ProfileError(f"There's already a profile called {name}")
         return name
 
-    def add(self, name: str) -> Profile:
+    def add(self, name: str, *, demo: bool = False) -> Profile:
         """Register a new profile. Its database is created when it's first opened."""
         name = self._check_name(name)
         base = _slug(name)
@@ -129,17 +137,26 @@ class ProfileStore:
         pid, n = base, 2
         while pid in taken or pid == DEFAULT_ID or (self.data_dir / PROFILES_DIR / f"{pid}.db").exists():
             pid, n = f"{base}-{n}", n + 1
-        profile = Profile(pid, name, f"{PROFILES_DIR}/{pid}.db")
+        profile = Profile(pid, name, f"{PROFILES_DIR}/{pid}.db", demo)
         self._profiles.append(profile)
         self._save()
         return profile
+
+    def add_demo(self) -> Profile:
+        """The demo profile, registered now if there isn't one. Called "Demo" unless someone already is."""
+        if self.demo is not None:
+            return self.demo
+        taken = {p.name.casefold() for p in self._profiles}
+        name = next(n for n in (DEMO_NAME, *(f"{DEMO_NAME} {i}" for i in range(2, 100)))
+                    if n.casefold() not in taken)
+        return self.add(name, demo=True)
 
     def rename(self, profile_id: str, name: str) -> Profile:
         old = self.get(profile_id)
         if old is None:
             raise ProfileError("No such profile")
         name = self._check_name(name, ignore_id=profile_id)
-        new = Profile(old.id, name, old.db)
+        new = Profile(old.id, name, old.db, old.demo)
         self._profiles = [new if p.id == profile_id else p for p in self._profiles]
         self._save()
         return new
@@ -192,6 +209,13 @@ def create_profile_db(store: ProfileStore, profile: Profile) -> Path:
     from .repo import Repos
 
     path = store.db_path(profile)
+    if profile.demo:
+        if not path.exists():
+            from ..demo import build_demo_profile
+
+            path.parent.mkdir(parents=True, exist_ok=True)
+            build_demo_profile(path)
+        return path
     fresh = not path.exists()
     repos = Repos.open(connect(path))
     try:
@@ -202,14 +226,25 @@ def create_profile_db(store: ProfileStore, profile: Profile) -> Path:
     return path
 
 
+def reset_demo(store: ProfileStore, profile: Profile) -> Path:
+    """Throw the demo's database away and build it again, dated today. The demo must not be open."""
+    if not profile.demo:
+        raise ProfileError(f"{profile.name} isn't the demo")
+    path = store.db_path(profile)
+    for f in (path, Path(str(path) + "-wal"), Path(str(path) + "-shm")):
+        f.unlink(missing_ok=True)  # unlike remove(), a file that can't be deleted stops the reset
+    return create_profile_db(store, profile)
+
+
 def final_backup(store: ProfileStore, profile: Profile) -> Path | None:
-    """Back up a profile's database into <its backup folder>/removed before it is deleted. None if it has none."""
+    """Back up a profile's database into <its backup folder>/removed before it is deleted. None if it has none, and
+    for the demo, which can be built again."""
     from .backup import backup_dir, backup_now
     from .db import connect
     from .repo import Repos
 
     path = store.db_path(profile)
-    if not path.exists():
+    if profile.demo or not path.exists():
         return None
     repos = Repos.open(connect(path, migrate_db=False))
     try:

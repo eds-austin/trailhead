@@ -649,7 +649,7 @@ class MainWindow(QMainWindow):
         last = self.ctx.setting("backup.last_auto")
         if not force and last == date.today().isoformat():
             return False
-        if not self.portfolios:
+        if not self.portfolios or not self.ctx.setting("backup.auto"):
             return False
         try:
             backup_now(self.ctx.repos.conn, backup_dir(self.ctx.repos), int(self.ctx.setting("backup.keep") or 30))
