@@ -16,6 +16,20 @@ income investments and precious metals).
   next dividend date, optional stop / target, dividends confirmed with an optional reinvestment (DRIP)
 - Automatic SQLite backups (e.g. to a NAS folder), restore, JSON export/import, legacy spreadsheet CSV import
 
+## Install (Linux)
+
+Download `trailhead-<version>.flatpak` from the [latest release](https://github.com/eds-austin/trailhead/releases/latest)
+and open it in KDE Discover or GNOME Software, or:
+
+```bash
+flatpak install --user trailhead-<version>.flatpak
+flatpak run io.github.eds_austin.Trailhead
+```
+
+The Flatpak needs Flathub for the KDE runtime, which most distributions set up already. Its data lives in
+`~/.var/app/io.github.eds_austin.Trailhead/data/Trailhead/`; backups go to `~/Documents/Trailhead Backups`. The
+user guide is at <https://ericstager.com/trailhead/guide/>.
+
 Specs: [docs/PLAN.md](docs/PLAN.md) · design system: [docs/DESIGN_SYSTEM.md](docs/DESIGN_SYSTEM.md) ·
 implementation notes: [docs/DECISIONS.md](docs/DECISIONS.md).
 
@@ -54,14 +68,16 @@ Tests run offline (fake / manual market provider) and never touch your real data
 **Flatpak (Fedora / any Linux)**
 
 ```bash
-flatpak install --user flathub org.kde.Sdk//6.11 io.qt.PySide.BaseApp//6.11 org.flatpak.Builder
-flatpak run org.flatpak.Builder --user --install --force-clean build-dir \
-    packaging/flatpak/io.github.eds_austin.Trailhead.yml
-flatpak run io.github.eds_austin.Trailhead
+scripts/build-flatpak.sh             # → dist/flatpak/trailhead-<version>.flatpak
+scripts/build-flatpak.sh --install   # and install it for your user
 ```
 
-After changing dependencies, regenerate the pinned wheel list:
-`uv run python packaging/flatpak/gen_python_deps.py`.
+The first run installs the KDE 6.11 runtime, the PySide base and the builder from Flathub. After changing
+dependencies, regenerate the pinned wheel list: `uv run python packaging/flatpak/gen_python_deps.py`.
+
+**Release:** bump the version in `pyproject.toml` and `src/trailhead/__init__.py`, add a `<release>` with notes to
+`packaging/linux/io.github.eds_austin.Trailhead.metainfo.xml`, merge, then push a tag such as `v0.1.0`. The
+Packages workflow (`.github/workflows/release.yml`) builds the Flatpak and publishes the release with those notes.
 
 **Windows (.exe, one folder)** — on Windows:
 
