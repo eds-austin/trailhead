@@ -43,6 +43,43 @@ a = Analysis(  # noqa: F821
 )
 pyz = PYZ(a.pure)  # noqa: F821
 icon = str(ROOT / "packaging" / "icons" / "trailhead.ico") if sys.platform == "win32" else None
+
+
+def version_file() -> str:
+    """The .exe's version details (Properties > Details, and the name Task Manager shows), from pyproject.toml."""
+    import tomllib
+
+    version = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))["project"]["version"]
+    numbers = (*(int(n) for n in version.split(".")[:3]), 0)
+    strings = {
+        "CompanyName": "Eric Stager",
+        "FileDescription": "Trailhead",
+        "FileVersion": version,
+        "InternalName": "Trailhead",
+        "LegalCopyright": "Copyright \u00a9 2026 Eric Stager. GPL-3.0-or-later.",
+        "OriginalFilename": "Trailhead.exe",
+        "ProductName": "Trailhead",
+        "ProductVersion": version,
+    }
+    entries = ",\n".join(f"        StringStruct({k!r}, {v!r})" for k, v in strings.items())
+    text = f"""VSVersionInfo(
+  ffi=FixedFileInfo(filevers={numbers}, prodvers={numbers}, mask=0x3f, flags=0x0, OS=0x40004, fileType=0x1,
+                    subtype=0x0, date=(0, 0)),
+  kids=[
+    StringFileInfo([StringTable('040904B0', [
+{entries}
+    ])]),
+    VarFileInfo([VarStruct('Translation', [0x0409, 1200])])
+  ]
+)
+"""
+    path = Path(workpath) / "version_info.txt"  # noqa: F821 - workpath is injected by PyInstaller
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(text, encoding="utf-8")
+    return str(path)
+
+
+
 exe = EXE(  # noqa: F821
     pyz,
     a.scripts,
@@ -51,5 +88,6 @@ exe = EXE(  # noqa: F821
     name="Trailhead",
     console=False,
     icon=icon,
+    version=version_file() if sys.platform == "win32" else None,
 )
 coll = COLLECT(exe, a.binaries, a.datas, strip=False, upx=False, name="Trailhead")  # noqa: F821
