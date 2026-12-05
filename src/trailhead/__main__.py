@@ -9,6 +9,7 @@ import sys
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="trailhead")
     parser.add_argument("--gallery", action="store_true", help=argparse.SUPPRESS)
+    parser.add_argument("--quit-after", type=float, help=argparse.SUPPRESS)  # seconds; packaging smoke test
     parser.add_argument("--db", help="Path to a database file to open instead of the profiles")
     parser.add_argument("--profile", help="Open this profile (name or id). With --check-alerts: only this profile")
     parser.add_argument("--check-alerts", action="store_true",

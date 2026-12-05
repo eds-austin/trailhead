@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import logging
+import sys
 from pathlib import Path
 
 from PySide6.QtWidgets import QApplication
@@ -11,15 +12,21 @@ from PySide6.QtWidgets import QApplication
 from .ui import theme
 
 APP_NAME = "Trailhead"
+APP_ID = "io.github.eds_austin.Trailhead"
 log = logging.getLogger(__name__)
 
 
 def create_app(qt_args: list[str] | None = None) -> QApplication:
+    if sys.platform == "win32":
+        # The taskbar groups windows and pins by this ID; the installer's Start menu shortcut carries the same one.
+        import ctypes
+
+        ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID(APP_ID)
     app = QApplication.instance() or QApplication(qt_args or ["trailhead"])
     app.setApplicationName(APP_NAME)
     app.setApplicationDisplayName("Trailhead")
     app.setOrganizationName(APP_NAME)
-    app.setDesktopFileName("io.github.eds_austin.Trailhead")  # matches the .desktop file
+    app.setDesktopFileName(APP_ID)  # matches the .desktop file
     theme.apply_theme(app)
     from PySide6.QtGui import QIcon
 
@@ -141,6 +148,14 @@ class Session:
             self.ctx.repos.conn.close()
 
 
+def _quit_after(app: QApplication, args: argparse.Namespace) -> None:
+    """--quit-after: the packaging smoke test starts the built app and expects it to exit 0 by itself."""
+    if seconds := getattr(args, "quit_after", None):
+        from PySide6.QtCore import QTimer
+
+        QTimer.singleShot(int(seconds * 1000), app.quit)
+
+
 def run(args: argparse.Namespace, qt_args: list[str]) -> int:
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
     app = create_app(qt_args)
@@ -160,6 +175,7 @@ def run(args: argparse.Namespace, qt_args: list[str]) -> int:
         from PySide6.QtCore import QTimer
 
         QTimer.singleShot(300, win.startup)
+        _quit_after(app, args)
         code = app.exec()
         ctx.repos.conn.close()
         return code
@@ -185,6 +201,7 @@ def run(args: argparse.Namespace, qt_args: list[str]) -> int:
             return 2
     session = Session(store)
     session.open(profile)
+    _quit_after(app, args)
     code = app.exec()
     session.close()
     return code

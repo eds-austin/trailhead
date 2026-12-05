@@ -21,14 +21,14 @@ LEGACY_BACKUP_DIR_NAME = "PortfolioTracker Backups"
 def legacy_moves() -> list[tuple[Path, Path]]:
     """(old, new) pairs for the data, cache and default backup folders."""
     from .backup import default_backup_dir
-    from .db import APP_DIR_NAME, default_data_dir
+    from .db import default_cache_dir, default_data_dir
 
     data = Path(platformdirs.user_data_dir(LEGACY_APP_DIR_NAME, appauthor=False))
     cache = Path(platformdirs.user_cache_dir(LEGACY_APP_DIR_NAME))
     backups = Path(platformdirs.user_documents_dir()) / LEGACY_BACKUP_DIR_NAME
     return [
         (data, default_data_dir()),
-        (cache, Path(platformdirs.user_cache_dir(APP_DIR_NAME))),
+        (cache, default_cache_dir()),
         (backups, default_backup_dir()),
     ]
 

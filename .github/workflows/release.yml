@@ -1,6 +1,6 @@
-# Build the Flatpak bundle. Pushing a tag such as v0.1.0 also publishes it as a GitHub release, with the notes
+# Build the Flatpak bundle and the Windows installer. Pushing a tag such as v0.1.0 also publishes it as a GitHub release, with the notes
 # from the AppStream metainfo. Pull requests that touch the packaging, and running the workflow by hand
-# (Actions -> Packages -> Run workflow), only build it, as a downloadable artifact.
+# (Actions -> Packages -> Run workflow), only build them, as downloadable artifacts.
 name: Packages
 
 on:
@@ -9,7 +9,7 @@ on:
   pull_request:
     paths:
       - "packaging/**"
-      - "scripts/build-*.sh"
+      - "scripts/build-*"
       - ".github/workflows/release.yml"
       - "pyproject.toml"
       - "uv.lock"
@@ -61,9 +61,52 @@ jobs:
           name: flatpak
           path: ${{ steps.name.outputs.bundle }}
 
+  windows:
+    needs: version
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - name: Inno Setup
+        shell: pwsh
+        run: |
+          if (-not (Get-Command iscc.exe -ErrorAction SilentlyContinue) -and
+              -not (Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")) {
+            choco install innosetup --no-progress -y
+          }
+      - name: Build the installer
+        shell: pwsh
+        run: ./scripts/build-windows.ps1
+      - name: Smoke test (install, start on demo data, uninstall)
+        shell: pwsh
+        run: |
+          $setup = Get-ChildItem dist\trailhead-*-setup.exe | Select-Object -First 1
+          $p = Start-Process $setup.FullName -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART" -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "Installer exited with $($p.ExitCode)" }
+          $app = "$env:LOCALAPPDATA\Programs\Trailhead"
+          if (-not (Test-Path "$app\Trailhead.exe")) { throw "Not installed in $app" }
+          if (-not (Test-Path "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\Trailhead.lnk")) { throw "No Start menu entry" }
+
+          $db = Join-Path $env:RUNNER_TEMP "demo.db"
+          uv run --frozen --no-dev python tools/sample_data.py $db
+          # An unhandled error in a windowed build opens a message box and never exits, hence the time limit.
+          $p = Start-Process "$app\Trailhead.exe" -ArgumentList "--db", $db, "--quit-after", "15" -PassThru
+          $null = $p.Handle
+          if (-not $p.WaitForExit(180000)) { Stop-Process -Id $p.Id -Force; throw "Trailhead did not quit by itself" }
+          if ($p.ExitCode -ne 0) { throw "Trailhead exited with $($p.ExitCode)" }
+
+          $p = Start-Process "$app\unins000.exe" -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES" -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "Uninstaller exited with $($p.ExitCode)" }
+          Start-Sleep -Seconds 5  # the uninstaller finishes from a temporary copy of itself
+          if (Test-Path "$app\Trailhead.exe") { throw "Uninstall left the program in $app" }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows
+          path: dist/trailhead-*-setup.exe
+
   release:
     if: startsWith(github.ref, 'refs/tags/')
-    needs: [flatpak]
+    needs: [flatpak, windows]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -83,6 +126,8 @@ jobs:
 
           ## Install
 
+          ### Linux
+
           Download `trailhead-${GITHUB_REF_NAME#v}.flatpak` below and open it in KDE Discover or GNOME Software, or run:
 
           ```bash
@@ -90,8 +135,14 @@ jobs:
           ```
 
           It needs Flathub for the KDE runtime, which most distributions have set up already.
+
+          ### Windows
+
+          Download `trailhead-${GITHUB_REF_NAME#v}-setup.exe` below and run it. It installs for your user only, with no administrator prompt, and adds Trailhead to the Start menu. Windows 10 or 11, 64-bit.
+
+          The installer isn't signed yet, so Windows SmartScreen says "Windows protected your PC". Click **More info**, then **Run anyway**. Your portfolios are kept in `%LOCALAPPDATA%\Trailhead`; uninstalling leaves them there.
           NOTES
-          sed -i "s/\${GITHUB_REF_NAME#v}/${GITHUB_REF_NAME#v}/" notes.md
+          sed -i "s/\${GITHUB_REF_NAME#v}/${GITHUB_REF_NAME#v}/g" notes.md
           gh release create "$GITHUB_REF_NAME" packages/* \
             --repo "$GITHUB_REPOSITORY" --title "Trailhead ${GITHUB_REF_NAME#v}" --notes-file notes.md \
             $([[ "$GITHUB_REF_NAME" == *dev* || "$GITHUB_REF_NAME" == *rc* ]] && echo --prerelease)

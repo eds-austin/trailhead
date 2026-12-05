@@ -155,9 +155,9 @@ def apply_theme(app: QApplication, p: Palette = DARK, cache_dir: Path | None = N
     app.setFont(font("body"))
     qss = build_qss(p)
     if cache_dir is None:
-        import platformdirs
+        from ...data.db import default_cache_dir
 
-        cache_dir = Path(platformdirs.user_cache_dir("Trailhead")) / "theme"
+        cache_dir = default_cache_dir() / "theme"
     try:
         for key, path in _icon_files(cache_dir, p).items():
             qss = qss.replace(key, path)
@@ -185,6 +185,22 @@ def apply_theme(app: QApplication, p: Palette = DARK, cache_dir: Path | None = N
     app.setPalette(pal)
     app.setStyleSheet(qss)
     return qss
+
+
+def app_icon_png(path: Path, size: int = 256) -> Path:
+    """The app icon as a PNG, for places that can't read SVG (Windows toast notifications). Written once."""
+    if not path.exists():
+        from PySide6.QtGui import QImage
+
+        img = QImage(size, size, QImage.Format.Format_ARGB32_Premultiplied)
+        img.fill(Qt.GlobalColor.transparent)
+        painter = QPainter(img)
+        QSvgRenderer(str(THEME_DIR / "app-icon.svg")).render(painter, QRectF(0, 0, size, size))
+        painter.end()
+        path.parent.mkdir(parents=True, exist_ok=True)
+        if not img.save(str(path)):
+            raise OSError(f"Could not write {path}")
+    return path
 
 
 def icon_size(px: int) -> QSize:

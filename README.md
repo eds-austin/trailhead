@@ -75,17 +75,21 @@ scripts/build-flatpak.sh --install   # and install it for your user
 The first run installs the KDE 6.11 runtime, the PySide base and the builder from Flathub. After changing
 dependencies, regenerate the pinned wheel list: `uv run python packaging/flatpak/gen_python_deps.py`.
 
-**Release:** bump the version in `pyproject.toml` and `src/trailhead/__init__.py`, add a `<release>` with notes to
-`packaging/linux/io.github.eds_austin.Trailhead.metainfo.xml`, merge, then push a tag such as `v0.1.0`. The
-Packages workflow (`.github/workflows/release.yml`) builds the Flatpak and publishes the release with those notes.
-
-**Windows (.exe, one folder)** — on Windows:
+**Windows installer** — on Windows, with [uv](https://docs.astral.sh/uv/) and Inno Setup 6
+(`winget install JRSoftware.InnoSetup`):
 
 ```powershell
-uv sync
-uv run --with pyinstaller pyinstaller packaging/pyinstaller/trailhead.spec --noconfirm
-# → dist\Trailhead\Trailhead.exe
+powershell -ExecutionPolicy Bypass -File scripts\build-windows.ps1   # → dist\trailhead-<version>-setup.exe
 ```
+
+It runs PyInstaller (`packaging/pyinstaller/trailhead.spec`, one folder in `dist\Trailhead\`) and wraps that in a
+per-user installer (`packaging/windows/trailhead.iss`): `%LOCALAPPDATA%\Programs\Trailhead`, a Start menu entry, an
+uninstaller, no administrator prompt. It isn't signed, so SmartScreen warns on first run.
+
+**Release:** bump the version in `pyproject.toml` and `src/trailhead/__init__.py`, add a `<release>` with notes to
+`packaging/linux/io.github.eds_austin.Trailhead.metainfo.xml`, merge, then push a tag such as `v0.1.0`. The
+Packages workflow (`.github/workflows/release.yml`) builds the Flatpak and the Windows installer, smoke-tests the
+installer on a Windows runner, and publishes both in the release with those notes.
 
 ## Keyboard
 
