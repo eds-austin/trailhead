@@ -38,8 +38,8 @@ sidebar · Toggle detail pane · Alerts… · Dashboard
 
 **Help:** Keyboard shortcuts · About Trailhead
 
-**Profile** (the name at the top right of the header): each profile · Add profile… · Rename profile… · Remove a
-profile…
+**Profile** (the name at the top right of the header): each profile · Try the demo (until you have a demo) · Reset
+demo… (while the demo is open) · Add profile… · Rename profile… · Remove a profile…
 
 ### Right-click menus
 
@@ -222,7 +222,7 @@ SQN · P/L · Avg days (Chapter 4 describes each).
 | `trailhead` | Starts Trailhead with the profile used last |
 | `trailhead --profile NAME` | Starts Trailhead with that profile |
 | `trailhead --db FILE` | Opens one database file directly, without profiles, for example to try something on a copy |
-| `trailhead --check-alerts` | No window: refreshes prices, records new alerts, posts them to Discord, exits; does this for every profile, each to its own webhook |
+| `trailhead --check-alerts` | No window: refreshes prices, records new alerts, posts them to Discord, exits; does this for every profile except the demo, each to its own webhook |
 | `trailhead --check-alerts --profile NAME` | The same, for that profile only |
 | `trailhead --check-alerts --market-hours` | The same, but does nothing outside weekdays 9:25 AM – 4:30 PM New York time |
 | `trailhead --check-alerts --no-refresh` | Checks alerts against the prices already stored |
@@ -261,7 +261,8 @@ systemctl --user disable --now trailhead-alerts.timer
 | List of profiles | `~/.local/share/Trailhead/profiles.json` |
 | Automatic backups | `~/Documents/Trailhead Backups/`, and a folder per added profile inside it (or the folder in that profile's Settings) |
 | Safety copies made before a restore | `pre-restore/` inside the profile's backup folder |
-| Final backup of a removed profile | `removed/` inside that profile's backup folder |
+| Final backup of a removed profile | `removed/` inside that profile's backup folder (none for the demo) |
+| The demo's database | `~/.local/share/Trailhead/profiles/demo.db` (no backups) |
 
 ## Spreadsheet import columns
 
@@ -301,3 +302,4 @@ with a sell date and exit price becomes a buy and a sale of all its shares.
 | Yield on cost | Annual income ÷ what you paid |
 | True-up | Checking a cash account's balance against the bank's and recording the difference |
 | Profile | One person's separate set of portfolios, with its own database, settings, alerts and backups |
+| Demo | A profile of made-up portfolios to try Trailhead with; its prices never refresh and it's never backed up |

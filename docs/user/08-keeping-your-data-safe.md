@@ -72,7 +72,7 @@ appear in theirs.
 The window shows one profile at a time. Your name at the top right of the header, next to the bell, says which one
 is open and opens the profile menu.
 
-![The right end of the header with the profile menu open under the name Alex: the profiles Alex (ticked) and Mom, then Add profile…, Rename profile… and Remove a profile…](images/profile-menu.png "The profile menu. The tick marks the open profile; choose another name to switch.")
+![The right end of the header with the profile menu open under the name Alex: the profiles Alex (ticked) and Mom, then Try the demo, Add profile…, Rename profile… and Remove a profile…](images/profile-menu.png "The profile menu. The tick marks the open profile; choose another name to switch.")
 
 ### Add a profile
 
@@ -105,7 +105,8 @@ profile you used last.
 > [!WARNING]
 > Removing a profile deletes its portfolios, settings and alerts from Trailhead. A final backup is saved first, in a
 > **removed** folder inside that profile's backup folder. To get the profile back, add a new profile and restore that
-> backup into it.
+> backup into it. The demo (Chapter 2) is the exception: it's removed without a backup, because **Try the demo**
+> builds it again.
 
 ## Move a portfolio with JSON
 

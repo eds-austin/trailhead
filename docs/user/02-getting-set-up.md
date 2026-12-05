@@ -2,6 +2,30 @@
 
 Before you record a trade, Trailhead needs two things: at least one portfolio to put it in, and prices to measure it
 against. This chapter covers both, then walks through the Dashboard, the page that brings every portfolio together.
+If you'd like to look around first, start with the demo.
+
+## Try the demo
+
+The demo is a separate profile with three portfolios of made-up trades: **Swing trades** (Stock Trading, with open
+positions, closed trades and a short), **Retirement** (Long-term Holdings) and **Emergency fund** (Cash). Use it to see
+what the tables, charts and statistics look like with a year of trading in them, before you enter your own.
+
+1. On the empty Dashboard, click **Try the demo**. If you already have portfolios, click your name at the top right of
+   the header and choose **Try the demo** from the profile menu.
+2. Look around: open the portfolios, add a trade, record a sale, move a stop. Nothing you do here reaches your own
+   portfolios.
+3. To go back to your own portfolios, click **Demo** at the top right and choose your name.
+
+The header shows a **DEMO** badge beside the profile name while the demo is open, and the price chip reads
+**Made-up prices**. Once you've tried it, the demo stays in the profile menu as **Demo** until you remove it.
+
+The tickers are real companies, but the prices, trades and dividends are invented, so the demo never fetches prices:
+the refresh button and **F5** are turned off. It sends no desktop or Discord notifications and makes no backups.
+
+- **Start over:** choose **Reset demo…** from the profile menu while the demo is open. Trailhead builds it again with
+  the trades dated up to today, and anything you added or changed in it is gone.
+- **Remove it:** from your own profile, choose **Remove a profile…** and pick **Demo**. You can add it again later
+  with **Try the demo**.
 
 ## Portfolios
 
