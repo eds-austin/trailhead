@@ -138,3 +138,12 @@ confirm the stop you actually set. If you deviate from the plan, sell fewer shar
 going from what you recorded and shows how far you are from the ladder.
 
 Chapter 2 sets up your portfolios and prices. Chapter 3 takes a trade through these steps in the app.
+
+## Further reading
+
+- Van K. Tharp, *Trade Your Way to Financial Freedom*. The book that made R multiples, expectancy and position sizing
+  widely known.
+- Van K. Tharp, *Super Trader*. Builds on the first book: position sizing to meet your objectives, system quality and
+  the trader's own psychology.
+- Joe Rabil, *Advanced Trend and Momentum Trading*. A video course available at
+  <https://rsr-trading-course.teachable.com/p/all-the-courses>.
