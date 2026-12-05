@@ -563,3 +563,16 @@ Choices made where PLAN.md / DESIGN_SYSTEM.md were silent or ambiguous.
     rebuilds it in a separate file and copies it in with SQLite's backup, so it works with the demo open, then
     reopens the window. A DEMO badge (info colour) sits beside the profile name, the price chip reads "Made-up
     prices", and Swing trades starts on Period All, since YTD shows few trades early in a year.
+
+- **Linux distribution (2026-12-04).** Trailhead ships for Linux as a Flatpak bundle on GitHub releases, built by
+  `.github/workflows/release.yml` when a `v*` tag is pushed (as DiscProof's, without the RPM and .deb: yfinance,
+  curl_cffi and desktop-notifier aren't packaged in Fedora or Debian, so those would have to bundle them).
+  - App ID `io.github.eds_austin.Trailhead`, from the GitHub repo, replacing the Phase 8 placeholder.
+  - Release notes are written once, in the metainfo's `<releases>`; `packaging/release_notes.py` turns them into the
+    GitHub release text, and the workflow refuses a tag without them or with a version that doesn't match.
+  - Store screenshots are whole-window shots at 1440×900 (narrower cuts the summary cards' subtitles short), taken
+    by `tools/screenshots.py` from the sample data into `packaging/screenshots/`.
+  - Not on Flathub for now. Its requirements (checked 2026-12-04) ask for disclosure of AI-written code, which
+    reviewers may reject; forbid AI-written manifests and submissions; want some release history; and prefer
+    portals to `--filesystem=home`.
+  - The KDE 6.11 SDK's pip has no `--exec-prefix`; the wheel generator no longer passes it.
