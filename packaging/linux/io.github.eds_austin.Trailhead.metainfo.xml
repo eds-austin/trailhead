@@ -80,6 +80,15 @@
   </supports>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.1.1" date="2026-12-05">
+      <description>
+        <p>Trailhead now runs on Windows.</p>
+        <ul>
+          <li>A Windows 10 and 11 installer: installs for your user with no administrator prompt, adds Trailhead to the Start menu, and uninstalls without touching your portfolios</li>
+          <li>Notifications show the Trailhead icon</li>
+        </ul>
+      </description>
+    </release>
     <release version="0.1.0" date="2026-12-05">
       <description>
         <p>The first release of Trailhead.</p>
