@@ -1,14 +1,16 @@
 # Preface
 
-Most trading plans fail in the follow-through, not the setup. A trade gets a sound entry, a stop and an idea of where
-to take profits. Then the position moves, attention goes elsewhere, and the plan gives way to whatever the price did
-today. A few weeks later it's hard to say whether the system worked or just the market did.
+Most stock traders have a system that focuses on setups and entries into their positions. But the greatest profits go
+to the traders who know how to size their positions properly and track and manage risk and reward throughout the
+trade. A key component of success is daily tracking of your open trades in terms of multiples of the original risk,
+called R in this system. This process keeps the risk-to-reward ratio front and center, and lets you calculate
+your system's expectancy. This ongoing tracking of trades is a key to a profitable system.
 
-Trailhead addresses that problem. It's a desktop app that records the plan you set when you enter a trade, watches
-your positions against it, and tells you when the plan calls for action.
+Trailhead is a desktop app for Windows and Linux that records the plan you set when you enter a trade, watches your
+positions against it, and tells you when the plan calls for action.
 
-The plan is expressed in R multiples. R is what you stand to lose if your initial stop is hit, and every result is
-measured in it: a trade that makes twice its risk is a 2R winner. Measuring in R makes trades of any size comparable,
+R is what you stand to lose if your initial stop is hit, and Trailhead measures every result in it: a trade that
+makes twice its risk is a 2R winner. Measuring in R makes trades of any size comparable,
 lets your risk per trade set the position size, and shows whether your system has an edge: the average R of your
 closed trades says what a typical trade earns for each dollar risked.
 
@@ -23,7 +25,7 @@ Dashboard.
 The manual is organized as follows:
 
 - **Chapter 1** covers R multiples and the exit ladder. Everything else builds on it.
-- **Chapter 2** sets up portfolios and prices and introduces the Dashboard.
+- **Chapter 2** installs Trailhead, sets up portfolios and prices, and introduces the Dashboard.
 - **Chapter 3** follows a trade from entry to exit: sizing, the positions table, acting on the ladder, and alerts.
 - **Chapter 4** covers the statistics and the Performance view for reviewing closed trades.
 - **Chapters 5 and 6** cover long-term holdings, dividends and cash accounts.

@@ -6,11 +6,16 @@ restoring, keeping someone else's portfolios separate from yours, and moving dat
 
 ## Where your data lives
 
-Trailhead keeps all of your portfolios, trades, settings and downloaded prices in one database file. On Linux it's:
+Trailhead keeps all of your portfolios, trades, settings and downloaded prices in one database file, named
+`portfolio.db`. Where it is depends on how you installed Trailhead:
 
-```text
-~/.local/share/Trailhead/portfolio.db
-```
+| Installed with | Database |
+|---|---|
+| The Windows installer | `%LOCALAPPDATA%\Trailhead\portfolio.db` |
+| The Linux Flatpak | `~/.var/app/io.github.eds_austin.Trailhead/data/Trailhead/portfolio.db` |
+| Linux, from the source code | `~/.local/share/Trailhead/portfolio.db` |
+
+On Windows, paste `%LOCALAPPDATA%\Trailhead` into File Explorer's address bar to open the folder.
 
 You don't need to open it or know its format. Back it up, and you've backed up everything.
 
@@ -25,13 +30,14 @@ Trailhead backs up the database once a day while it's running, and again every t
 If the folder isn't available, for example because the NAS is offline, Trailhead skips the backup and tells you.
 
 Each profile backs up to its own folder: your first profile to **Trailhead Backups**, and each profile you add to a
-folder named after it inside that one, such as **Trailhead Backups/Mom**. The folder is a setting of the profile, so
+folder named after it inside that one, such as **Trailhead Backups ▸ Mom**. The folder is a setting of the profile, so
 it stays put if you rename the profile.
 
 ### Choose where backups go
 
 A backup on the same disk as the database protects you from mistakes, not from a failed disk. Put backups somewhere
-that survives your computer, such as a NAS share or a folder your cloud storage syncs.
+that survives your computer, such as a NAS share (`\\nas\backups` on Windows, `/mnt/nas/backups` on Linux) or a
+folder your cloud storage syncs.
 
 ![The Settings dialog: Backups with the folder /mnt/nas/Trailhead Backups and Keep newest 30, then Market data, Alerts, Discord and Display](images/settings-dialog.png "Settings, with backups going to a NAS share. Chapters 2 and 3 use the Market data, Alerts and Discord sections.")
 
