@@ -217,6 +217,16 @@ SQN · P/L · Avg days (Chapter 4 describes each).
 
 ## Command line
 
+How you run Trailhead from a command line depends on how you installed it:
+
+| Installed with | Command |
+|---|---|
+| The Windows installer | `"%LOCALAPPDATA%\Programs\Trailhead\Trailhead.exe"` (in Command Prompt) |
+| The Linux Flatpak | `flatpak run io.github.eds_austin.Trailhead` |
+| Linux, from the source code | `trailhead` |
+
+The table below writes it as `trailhead`; use the command for your system in its place.
+
 | Command | What it does |
 |---|---|
 | `trailhead` | Starts Trailhead with the profile used last |
@@ -230,15 +240,81 @@ SQN · P/L · Avg days (Chapter 4 describes each).
 `--check-alerts` exits with code 1 if prices couldn't be fetched or Discord couldn't be reached, so a scheduler's log
 shows the failure.
 
-### Checking alerts on a schedule (Linux)
+> [!NOTE]
+> On Windows, `Trailhead.exe` has no console window, so `--check-alerts` prints nothing and Command Prompt doesn't wait
+> for it to finish. Run it from Task Scheduler instead (below), which records whether it succeeded.
 
-The source includes systemd user units that run the check every 15 minutes on weekdays. To install them:
+### Check alerts on a schedule (Windows)
 
-```bash
-cp packaging/systemd/trailhead-alerts.* ~/.config/systemd/user/
-systemctl --user daemon-reload
-systemctl --user enable --now trailhead-alerts.timer
+This creates a task that runs the check every 15 minutes while you're signed in. With `--market-hours` it does
+nothing outside market hours, whatever your time zone.
+
+1. Open Command Prompt.
+2. Paste this and press Enter:
+
+   ```bat
+   schtasks /Create /TN "Trailhead alerts" /SC MINUTE /MO 15 /TR "\"%LOCALAPPDATA%\Programs\Trailhead\Trailhead.exe\" --check-alerts --market-hours"
+   ```
+
+Windows answers **SUCCESS: The scheduled task "Trailhead alerts" has successfully been created.** The task also
+appears in Task Scheduler, where **Last Run Result** shows `(0x0)` after a check that worked and `(0x1)` after one
+that failed.
+
+To see when it last ran and how it went:
+
+```bat
+schtasks /Query /TN "Trailhead alerts" /V /FO LIST
 ```
+
+To stop it:
+
+```bat
+schtasks /Delete /TN "Trailhead alerts" /F
+```
+
+### Check alerts on a schedule (Linux)
+
+This sets up a systemd timer that runs the check every 15 minutes on weekdays.
+
+1. Create the service. For the Flatpak, paste this into a terminal (from source, replace the `ExecStart` line with
+   `ExecStart=%h/.local/bin/trailhead --check-alerts --market-hours`):
+
+   ```bash
+   mkdir -p ~/.config/systemd/user
+   cat > ~/.config/systemd/user/trailhead-alerts.service <<'EOF'
+   [Unit]
+   Description=Trailhead: check alerts and post them to Discord
+   After=network-online.target
+
+   [Service]
+   Type=oneshot
+   ExecStart=/usr/bin/flatpak run io.github.eds_austin.Trailhead --check-alerts --market-hours
+   TimeoutStartSec=5min
+   EOF
+   ```
+
+2. Create the timer:
+
+   ```bash
+   cat > ~/.config/systemd/user/trailhead-alerts.timer <<'EOF'
+   [Unit]
+   Description=Trailhead: check alerts every 15 minutes on weekdays
+
+   [Timer]
+   OnCalendar=Mon..Fri *:00/15
+   RandomizedDelaySec=60
+
+   [Install]
+   WantedBy=timers.target
+   EOF
+   ```
+
+3. Start it:
+
+   ```bash
+   systemctl --user daemon-reload
+   systemctl --user enable --now trailhead-alerts.timer
+   ```
 
 To see what it's been doing:
 
@@ -252,17 +328,27 @@ To stop it:
 systemctl --user disable --now trailhead-alerts.timer
 ```
 
-## Files and folders (Linux)
+## Files and folders
+
+Trailhead keeps its files in a data folder, which depends on how you installed it:
+
+| Installed with | Data folder | Program |
+|---|---|---|
+| The Windows installer | `%LOCALAPPDATA%\Trailhead\` | `%LOCALAPPDATA%\Programs\Trailhead\` |
+| The Linux Flatpak | `~/.var/app/io.github.eds_austin.Trailhead/data/Trailhead/` | Managed by Flatpak |
+| Linux, from the source code | `~/.local/share/Trailhead/` | Wherever you installed it |
+
+Automatic backups go to **Trailhead Backups** in your Documents folder on both systems.
 
 | What | Where |
 |---|---|
-| Database (your first profile) | `~/.local/share/Trailhead/portfolio.db` |
-| Databases of profiles you add | `~/.local/share/Trailhead/profiles/` |
-| List of profiles | `~/.local/share/Trailhead/profiles.json` |
-| Automatic backups | `~/Documents/Trailhead Backups/`, and a folder per added profile inside it (or the folder in that profile's Settings) |
-| Safety copies made before a restore | `pre-restore/` inside the profile's backup folder |
-| Final backup of a removed profile | `removed/` inside that profile's backup folder (none for the demo) |
-| The demo's database | `~/.local/share/Trailhead/profiles/demo.db` (no backups) |
+| Database (your first profile) | `portfolio.db` in the data folder |
+| Databases of profiles you add | `profiles` in the data folder |
+| List of profiles | `profiles.json` in the data folder |
+| The demo's database | `profiles/demo.db` in the data folder (no backups) |
+| Automatic backups | `Trailhead Backups` in Documents, and a folder per added profile inside it (or the folder in that profile's Settings) |
+| Safety copies made before a restore | `pre-restore` inside the profile's backup folder |
+| Final backup of a removed profile | `removed` inside that profile's backup folder (none for the demo) |
 
 ## Spreadsheet import columns
 

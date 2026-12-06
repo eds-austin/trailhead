@@ -1,8 +1,40 @@
 # 2. Getting set up
 
 Before you record a trade, Trailhead needs two things: at least one portfolio to put it in, and prices to measure it
-against. This chapter covers both, then walks through the Dashboard, the page that brings every portfolio together.
-If you'd like to look around first, start with the demo.
+against. This chapter installs Trailhead, covers both, then walks through the Dashboard, the page that brings every
+portfolio together. If you'd like to look around first, start with the demo.
+
+## Install Trailhead
+
+Trailhead runs on Windows 10 and 11 (64-bit) and on Linux. Both downloads are on the
+[latest release](https://github.com/eds-austin/trailhead/releases/latest) page.
+
+### On Windows
+
+1. Download **trailhead-…-setup.exe** from the latest release.
+2. Open the downloaded file.
+3. Windows says **Windows protected your PC**, because the installer isn't signed yet. Click **More info**, then
+   **Run anyway**.
+4. Follow the installer. It installs Trailhead for your user only, so it doesn't ask for an administrator password.
+
+Trailhead opens when the installer finishes, and it's in the Start menu from then on.
+
+### On Linux
+
+1. Download **trailhead-….flatpak** from the latest release.
+2. Open it in KDE Discover or GNOME Software and click **Install**. Or, in a terminal:
+
+   ```bash
+   flatpak install --user trailhead-<version>.flatpak
+   ```
+
+3. Start Trailhead from your application menu.
+
+The Flatpak uses the KDE runtime from Flathub, which most distributions already have set up.
+
+> [!NOTE]
+> To update, install the new release the same way, over the old one. Your portfolios aren't part of the program, so
+> updating, or uninstalling, leaves them where they are. Chapter 8 says where that is.
 
 ## Try the demo
 
