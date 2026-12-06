@@ -596,3 +596,9 @@ Choices made where PLAN.md / DESIGN_SYSTEM.md were silent or ambiguous.
   PyInstaller spec from `pyproject.toml` (product and company name, version, copyright), so Properties ▸ Details and
   Task Manager show "Trailhead" and its version instead of nothing. The installer carries the same. The release
   workflow's smoke test checks both. Code signing was considered and skipped for now (Eric, 2026-12-05).
+- **The manual covers Windows and the Flatpak (2026-12-06).** It had been written for a source install on Linux.
+  Paths and commands are now given per install (Windows installer, Linux Flatpak, Linux from source), and Chapter 2
+  opens with installing, including the unsigned-installer warning. Alerts on a schedule get a Task Scheduler recipe
+  (`schtasks`, every 15 minutes with `--market-hours`) next to systemd units the reader writes directly, since
+  Flatpak users don't have the source's `packaging/systemd` files. The Windows exe has no console, so the manual
+  points to Task Scheduler's Last Run Result for the outcome. Eric rewrote the preface's opening (2026-12-06).
