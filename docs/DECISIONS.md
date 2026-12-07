@@ -602,3 +602,22 @@ Choices made where PLAN.md / DESIGN_SYSTEM.md were silent or ambiguous.
   (`schtasks`, every 15 minutes with `--market-hours`) next to systemd units the reader writes directly, since
   Flatpak users don't have the source's `packaging/systemd` files. The Windows exe has no console, so the manual
   points to Task Scheduler's Last Run Result for the outcome. Eric rewrote the preface's opening (2026-12-06).
+- **macOS distribution (started 2026-12-07).** Trailhead ships for Macs with Apple silicon as a disk image
+  (`trailhead-<version>-macos-arm64.dmg`) holding `Trailhead.app` next to an Applications link, built from the same
+  PyInstaller spec by `scripts/build-macos.sh` and smoke-tested on a GitHub `macos-15` runner by the tag workflow,
+  so one tag publishes all three platforms. Eric tests builds on his own Apple silicon Mac.
+  - Apple silicon only (Eric, 2026-12-07): every Mac sold since 2021, and the scientific wheels are per
+    architecture, so Intel would need a second build on runners GitHub is retiring.
+  - Not notarized for now (Eric, 2026-12-07), as on Windows: an ad-hoc signature, which Apple silicon needs to run
+    anything. Gatekeeper refuses the first open; the release notes say how to allow it (Privacy & Security ▸ Open
+    Anyway). Developer ID signing and notarization ($99 a year) can be added to the script later without other
+    changes.
+  - macOS 14 Sonoma or later: PySide6 6.12's wheels need it.
+  - The icon is rendered at build time from the same hand-tuned SVGs into an iconset for `iconutil`, on Apple's grid
+    (artwork 824 px of 1024), so it matches other apps' size in the Dock. No binary icon is committed.
+  - Shortcuts: Qt binds Ctrl to ⌘. Mac keyboards send media keys from F5 and their delete key is Backspace, so on a
+    Mac refresh is also ⌘R and delete trade also ⌘⌫; F5 and Del still work. Shortcut text in tooltips, placeholders
+    and the shortcuts dialog comes from `trailhead.keys`, so a Mac shows ⌘N rather than Ctrl+N.
+  - Settings, About and Quit carry explicit menu roles, so macOS puts them in the application menu; every other
+    action has no role, so Qt doesn't move anything else by guessing from its text.
+  - The app asks for a dark colour scheme on macOS, so the native title bar stays dark when the Mac is in light mode.

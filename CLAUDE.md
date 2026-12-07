@@ -52,3 +52,10 @@ now, so SmartScreen shows "Windows protected your PC" on first run; the website 
 past it (**More info** ▸ **Run anyway**). Build and test on native Windows, not WSL, since PyInstaller builds for the
 system it runs on. Then add a Windows job to `.github/workflows/release.yml` so one tag publishes both, and turn the
 website's "Planned" Windows card into a download.
+
+## macOS version (starting 2026-12-07)
+
+Decided: a disk image for Apple silicon (`scripts/build-macos.sh`, the same PyInstaller spec with a `BUNDLE`), macOS 14
+or later, not notarized for now (ad-hoc signature; **System Settings** ▸ **Privacy & Security** ▸ **Open Anyway** on
+first open). It builds only on a Mac; the `macos` job in `.github/workflows/release.yml` builds and smoke-tests it, and
+Eric tests builds on his own Mac. On a Mac, shortcut text comes from `trailhead.keys` (⌘ rather than Ctrl).
