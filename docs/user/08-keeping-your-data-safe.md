@@ -12,10 +12,12 @@ Trailhead keeps all of your portfolios, trades, settings and downloaded prices i
 | Installed with | Database |
 |---|---|
 | The Windows installer | `%LOCALAPPDATA%\Trailhead\portfolio.db` |
+| The Mac disk image | `~/Library/Application Support/Trailhead/portfolio.db` |
 | The Linux Flatpak | `~/.var/app/io.github.eds_austin.Trailhead/data/Trailhead/portfolio.db` |
 | Linux, from the source code | `~/.local/share/Trailhead/portfolio.db` |
 
-On Windows, paste `%LOCALAPPDATA%\Trailhead` into File Explorer's address bar to open the folder.
+On Windows, paste `%LOCALAPPDATA%\Trailhead` into File Explorer's address bar to open the folder. On a Mac, choose
+**Go ▸ Go to Folder…** in Finder (⇧⌘G) and paste `~/Library/Application Support/Trailhead`.
 
 You don't need to open it or know its format. Back it up, and you've backed up everything.
 
