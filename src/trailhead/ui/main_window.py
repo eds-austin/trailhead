@@ -20,6 +20,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from .. import keys
 from ..context import AppContext
 from ..core.models import Portfolio
 from ..portfolio_types import registry
@@ -178,11 +179,15 @@ class MainWindow(QMainWindow):
         self.show_page(current)
 
     # ------------------------------------------------------------------ menus
-    def _act(self, key: str, text: str, shortcut: str | QKeySequence.StandardKey | None = None,
-             slot=None, enabled: bool = True) -> QAction:
+    def _act(self, key: str, text: str, shortcut: str | tuple[str, ...] | QKeySequence.StandardKey | None = None,
+             slot=None, enabled: bool = True, role: QAction.MenuRole = QAction.MenuRole.NoRole) -> QAction:
         a = QAction(text, self)
-        if shortcut is not None:
+        if isinstance(shortcut, tuple):
+            a.setShortcuts([QKeySequence(k) for k in shortcut])
+        elif shortcut is not None:
             a.setShortcut(QKeySequence(shortcut))
+        # On a Mac, Settings, About and Quit move to the application menu; nothing else is guessed there by its text.
+        a.setMenuRole(role)
         a.setEnabled(enabled)
         if slot is not None:
             a.triggered.connect(slot)
@@ -205,15 +210,18 @@ class MainWindow(QMainWindow):
         f.addAction(self._act("import_legacy", "Import legacy spreadsheet CSV…", None,
                               lambda: self._call("import_legacy")))
         f.addSeparator()
-        f.addAction(self._act("quit", "Quit", QKeySequence.StandardKey.Quit, self.close))
+        f.addAction(self._act("quit", "Quit", QKeySequence.StandardKey.Quit, self.close,
+                              role=QAction.MenuRole.QuitRole))
         e = mb.addMenu("&Edit")
         e.addAction(self._act("new_trade", "New trade…", "Ctrl+N", lambda: self._tab_call("new_entry")))
         e.addAction(self._act("cash", "Cash…", "Ctrl+D", lambda: self._tab_call("open_cash")))
         e.addSeparator()
         e.addAction(self._act("edit_trade", "Edit trade…", "Ctrl+E", lambda: self._tab_call("edit_selected")))
-        e.addAction(self._act("delete_trade", "Delete trade", "Del", lambda: self._tab_call("delete_selected")))
+        e.addAction(self._act("delete_trade", "Delete trade", keys.DELETE,
+                              lambda: self._tab_call("delete_selected")))
         e.addSeparator()
-        e.addAction(self._act("settings", "Settings…", "Ctrl+,", lambda: self._call("open_settings")))
+        e.addAction(self._act("settings", "Settings…", "Ctrl+,", lambda: self._call("open_settings"),
+                              role=QAction.MenuRole.PreferencesRole))
         vm = mb.addMenu("&View")
         dens = vm.addMenu("Density")
         for key, text, val in (("density_compact", "Compact", "compact"), ("density_comfy", "Comfortable", "comfy")):
@@ -239,7 +247,7 @@ class MainWindow(QMainWindow):
         vm.addAction(self._act("alerts_panel", "Alerts…", None, lambda: self._call("toggle_alerts")))
         vm.addAction(self._act("dashboard", "Dashboard", "Ctrl+0", lambda: self.show_page("dashboard")))
         d = mb.addMenu("&Data")
-        d.addAction(self._act("refresh", "Refresh prices", "F5", lambda: self._call("refresh_prices")))
+        d.addAction(self._act("refresh", "Refresh prices", keys.REFRESH, lambda: self._call("refresh_prices")))
         d.addAction(self._act("pending_dividends", "Pending dividends…", None,
                               lambda: self._call("pending_dividends")))
         d.addAction(self._act("stock_splits", "Stock splits…", None, lambda: self._call("stock_splits")))
@@ -250,7 +258,8 @@ class MainWindow(QMainWindow):
         hm.addAction(self._act("shortcuts", "Keyboard shortcuts", None, self.show_shortcuts))
         hm.addAction(self._act("report_bug", "Report a bug…", None, self.report_bug))
         hm.addSeparator()
-        hm.addAction(self._act("about", "About Trailhead", None, self.show_about))
+        hm.addAction(self._act("about", "About Trailhead", None, self.show_about,
+                               role=QAction.MenuRole.AboutRole))
         for i in range(1, 10):
             self._act(f"switch_{i}", f"Switch to portfolio {i}", f"Ctrl+{i}", lambda _=False, n=i: self.switch_to(n))
         density = self.ctx.repos.settings.get("ui.table_density") or "compact"
@@ -400,11 +409,15 @@ class MainWindow(QMainWindow):
         self.ctx.toast("Exported", f"{n} rows → {out}", "success")
 
     def show_shortcuts(self) -> None:
+        k = keys.shortcut_text
+        rows = [
+            (k("Ctrl+N"), "New trade"), (k("Ctrl+D"), "Cash"), (keys.refresh_text(), "Refresh prices"),
+            (k("Ctrl+F"), "Search symbol"), ("Enter / Space", "Expand row"), (k("Ctrl+E"), "Edit trade"),
+            (k(keys.DELETE[0]), "Delete trade"), (k("Ctrl+B"), "Backup now"), (k("Ctrl+1") + "…9", "Switch portfolio"),
+            (k("Ctrl+0"), "Dashboard"), (k("Ctrl+\\"), "Collapse / expand sidebar"),
+        ]
         info(self, "Keyboard shortcuts",
-             "Ctrl+N  New trade\nCtrl+D  Cash\nF5  Refresh prices\nCtrl+F  Search symbol\n"
-             "Enter / Space  Expand row\nCtrl+E  Edit trade\nDel  Delete trade\nCtrl+B  Backup now\n"
-             "Ctrl+1…9  Switch portfolio\nCtrl+0  Dashboard\nCtrl+\\  Collapse / expand sidebar\n"
-             "In the trade dialog: B / S switch BUY / SELL")
+             "\n".join(f"{key}  {what}" for key, what in rows) + "\nIn the trade dialog: B / S switch BUY / SELL")
 
     def report_bug(self) -> None:
         """Open the GitHub bug form in the browser, with the version and system filled in."""

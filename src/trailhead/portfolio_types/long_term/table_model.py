@@ -16,6 +16,7 @@ from ...core.holdings import HoldingsSnapshot, HoldingView
 from ...core.metals import display_symbol, is_bullion, quantity_unit
 from ...core.models import CashEvent, Side, Trade
 from ...core.splits import looks_like_spinoff
+from ...keys import refresh_text
 from ...ui import format as fmt
 from ..stock_trading.table_model import CELL_ROLE, NODE_ROLE, ROW_STATE_ROLE, SORT_ROLE, Cell, Column
 
@@ -368,7 +369,8 @@ class HoldingsTreeModel(QAbstractItemModel):
         if key == "last" and h.market.is_manual:
             return "Manual price override"
         if key in ("status", "last") and h.last is None and not h.is_closed and is_bullion(h.symbol):
-            return f"No price for {display_symbol(h.symbol)} yet: refresh prices (F5) or set one manually."
+            return (f"No price for {display_symbol(h.symbol)} yet: refresh prices ({refresh_text()})"
+                    " or set one manually.")
         if key in ("status", "last") and h.last is None and not h.is_closed:
             return (f"No price for {h.symbol}. Yahoo Finance may spell it differently (BRK-B, not BRK.B): "
                     "double-click to find its symbol.")

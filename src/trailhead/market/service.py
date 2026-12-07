@@ -14,6 +14,7 @@ from PySide6.QtCore import QObject, QRunnable, QThreadPool, Signal
 from ..core.models import Dividend, Instrument, Quote
 from ..core.positions import build_lots, build_positions
 from ..data.repo import Repos
+from ..keys import refresh_text
 from .provider import MarketDataProvider, ProviderError, ProviderUnavailableError, SymbolMatch, symbol_variants
 
 log = logging.getLogger(__name__)
@@ -178,7 +179,8 @@ def price_status(status: dict[str, Any] | None, now: datetime, has_symbols: bool
     if success is None:
         if attempt is not None and not status.get("ok", True):
             return "error", "Prices failed", "Last refresh failed:\n" + "\n".join(status.get("errors", [])[:5])
-        return "none", "Prices —", "No prices fetched yet. Press F5 to refresh." if has_symbols else "No positions"
+        hint = f"No prices fetched yet. Press {refresh_text()} to refresh." if has_symbols else "No positions"
+        return "none", "Prices —", hint
     when = clock(success) if success.date() == now.date() else f"{success:%b} {success.day}, {clock(success)}"
     label = f"Prices updated {when}"
     tip = f"Source: {src}\nLast success: {success:%Y-%m-%d} {clock(success)}"

@@ -62,3 +62,11 @@ def test_windows_tells_11_from_10_by_build(
     monkeypatch.setattr(bugreport.platform, "version", lambda: version)
     monkeypatch.setattr(bugreport.platform, "release", lambda: "10")
     assert bugreport._windows() == expected
+
+
+@pytest.mark.parametrize(
+    ("release", "machine", "expected"),
+    [("15.2", "arm64", "macOS 15.2 (Apple Silicon)"), ("14.7.1", "x86_64", "macOS 14.7.1 (Intel)"), ("", "", "macOS")],
+)
+def test_mac_names_the_release_and_chip(release: str, machine: str, expected: str) -> None:
+    assert bugreport._mac(release, machine) == expected

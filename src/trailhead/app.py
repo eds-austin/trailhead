@@ -27,6 +27,11 @@ def create_app(qt_args: list[str] | None = None) -> QApplication:
     app.setApplicationDisplayName("Trailhead")
     app.setOrganizationName(APP_NAME)
     app.setDesktopFileName(APP_ID)  # matches the .desktop file
+    if sys.platform == "darwin":
+        from PySide6.QtCore import Qt
+
+        # The title bar and menus are drawn by macOS: keep them dark like the app when the Mac is in light mode.
+        app.styleHints().setColorScheme(Qt.ColorScheme.Dark)
     theme.apply_theme(app)
     from PySide6.QtGui import QIcon
 

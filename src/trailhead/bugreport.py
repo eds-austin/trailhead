@@ -29,11 +29,20 @@ def system_description() -> str:
     Desktop Edition), KDE Plasma 6" or "Windows 11 (build 26100)". Empty if nothing is known."""
     if sys.platform == "win32":
         return _windows()
+    if sys.platform == "darwin":
+        return _mac(platform.mac_ver()[0], platform.machine())
     parts = [_linux_name() or platform.system()]
     desktop = _desktop()
     if desktop:
         parts.append(desktop)
     return ", ".join(p for p in parts if p)
+
+
+def _mac(release: str, machine: str) -> str:
+    """"macOS 15.2 (Apple Silicon)"."""
+    chip = {"arm64": "Apple Silicon", "x86_64": "Intel"}.get(machine, machine)
+    name = f"macOS {release}" if release else "macOS"
+    return f"{name} ({chip})" if chip else name
 
 
 def _windows() -> str:

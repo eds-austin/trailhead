@@ -5,6 +5,7 @@ from __future__ import annotations
 from PySide6.QtCore import QSize, Signal
 from PySide6.QtWidgets import QFrame, QHBoxLayout, QMenu, QPushButton
 
+from ..keys import refresh_text, shortcut_text
 from . import theme
 from .theme import tokens
 from .widgets.badge import Badge
@@ -44,7 +45,7 @@ class Header(QFrame):
         h.addSpacing(tokens.SPACE[3])
         self.chip = PriceStatusChip()
         h.addWidget(self.chip)
-        self.refresh_btn = icon_button("refresh-cw", "Refresh prices (F5)")
+        self.refresh_btn = icon_button("refresh-cw", f"Refresh prices ({refresh_text()})")
         self.refresh_btn.clicked.connect(self.refresh_clicked.emit)
         h.addWidget(self.refresh_btn)
         h.addStretch(1)
@@ -65,10 +66,11 @@ class Header(QFrame):
         self.bell = BellButton()
         self.bell.clicked.connect(self.bell_clicked.emit)
         h.addWidget(self.bell)
-        self.cash_btn = button("Cash", icon="wallet", tooltip="Deposit / withdraw (Ctrl+D)")
+        self.cash_btn = button("Cash", icon="wallet", tooltip=f"Deposit / withdraw ({shortcut_text('Ctrl+D')})")
         self.cash_btn.clicked.connect(self.cash_clicked.emit)
         h.addWidget(self.cash_btn)
-        self.new_trade_btn = button("New Trade", "primary", icon="plus", tooltip="New trade (Ctrl+N)")
+        self.new_trade_btn = button("New Trade", "primary", icon="plus",
+                                    tooltip=f"New trade ({shortcut_text('Ctrl+N')})")
         self.new_trade_btn.clicked.connect(self.new_trade_clicked.emit)
         h.addWidget(self.new_trade_btn)
 
@@ -108,19 +110,19 @@ class Header(QFrame):
                          self.remove_profile_clicked.emit)
         rm.setEnabled(len(items) > 1)
 
-    def set_refresh_enabled(self, enabled: bool, tooltip: str = "Refresh prices (F5)") -> None:
+    def set_refresh_enabled(self, enabled: bool, tooltip: str | None = None) -> None:
         self.refresh_btn.setEnabled(enabled)
-        self.refresh_btn.setToolTip(tooltip)
+        self.refresh_btn.setToolTip(tooltip or f"Refresh prices ({refresh_text()})")
 
     def set_type_labels(self, entry_label: str, cash_label: str) -> None:
         """The primary and Cash buttons are named for the current portfolio type (New Trade / New Account …)."""
         self.new_trade_btn.setText(entry_label)
-        self.new_trade_btn.setToolTip(f"{entry_label} (Ctrl+N)")
+        self.new_trade_btn.setToolTip(f"{entry_label} ({shortcut_text('Ctrl+N')})")
         self.cash_btn.setText(cash_label)
         cash_icon = "arrow-left-right" if cash_label != "Cash" else "wallet"
         self.cash_btn.setIcon(theme.icon(cash_icon, theme.palette().text_muted, size=16))
         self.cash_btn.setToolTip(f"{'Deposit, withdraw or transfer' if cash_label != 'Cash' else 'Deposit / withdraw'}"
-                                 " (Ctrl+D)")
+                                 f" ({shortcut_text('Ctrl+D')})")
 
     def set_portfolio_actions_enabled(self, enabled: bool) -> None:
         self.cash_btn.setEnabled(enabled)

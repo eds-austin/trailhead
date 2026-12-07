@@ -34,6 +34,7 @@ from ...core.stats import (
     trade_stats,
 )
 from ...data.repo import RepoError
+from ...keys import shortcut_text
 from ...ui import format as fmt
 from ...ui.dialogs.base import confirm, info
 from ...ui.theme import tokens
@@ -156,7 +157,7 @@ class PortfolioTab(QWidget):
         self.filter.setToolTip("Open shows only open positions")
         self.filter.changed.connect(self._on_filter)
         bar.addWidget(self.filter)
-        self.search = SearchField("Search symbol  (Ctrl+F)")
+        self.search = SearchField(f"Search symbol  ({shortcut_text('Ctrl+F')})")
         self.search.setFixedWidth(240)
         self.search.textChanged.connect(self._on_search)
         bar.addWidget(self.search)
