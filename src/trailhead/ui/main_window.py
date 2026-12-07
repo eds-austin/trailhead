@@ -8,8 +8,8 @@ import logging
 from dataclasses import replace
 from pathlib import Path
 
-from PySide6.QtCore import QByteArray, QPoint, QTimer, Signal
-from PySide6.QtGui import QAction, QKeySequence
+from PySide6.QtCore import QByteArray, QPoint, QTimer, QUrl, Signal
+from PySide6.QtGui import QAction, QDesktopServices, QKeySequence
 from PySide6.QtWidgets import (
     QFileDialog,
     QHBoxLayout,
@@ -248,6 +248,8 @@ class MainWindow(QMainWindow):
         d.addAction(self._act("manual_dividend", "Manual dividend…", None, lambda: self._call("manual_dividend")))
         hm = mb.addMenu("&Help")
         hm.addAction(self._act("shortcuts", "Keyboard shortcuts", None, self.show_shortcuts))
+        hm.addAction(self._act("report_bug", "Report a bug…", None, self.report_bug))
+        hm.addSeparator()
         hm.addAction(self._act("about", "About Trailhead", None, self.show_about))
         for i in range(1, 10):
             self._act(f"switch_{i}", f"Switch to portfolio {i}", f"Ctrl+{i}", lambda _=False, n=i: self.switch_to(n))
@@ -403,6 +405,13 @@ class MainWindow(QMainWindow):
              "Enter / Space  Expand row\nCtrl+E  Edit trade\nDel  Delete trade\nCtrl+B  Backup now\n"
              "Ctrl+1…9  Switch portfolio\nCtrl+0  Dashboard\nCtrl+\\  Collapse / expand sidebar\n"
              "In the trade dialog: B / S switch BUY / SELL")
+
+    def report_bug(self) -> None:
+        """Open the GitHub bug form in the browser, with the version and system filled in."""
+        from .. import __version__
+        from ..bugreport import bug_report_url
+
+        QDesktopServices.openUrl(QUrl(bug_report_url(__version__)))
 
     def show_about(self) -> None:
         from .. import __version__

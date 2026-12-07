@@ -27,3 +27,16 @@ def test_dialog_without_fields_opens_without_button_focus_ring(ctx, window, qtbo
     assert d.primary_btn.width() >= 80
     qtbot.keyClick(d, Qt.Key.Key_Return)
     assert d.result() == d.DialogCode.Accepted  # Enter still means Done
+
+
+def test_help_report_a_bug_opens_the_prefilled_form(window, monkeypatch):
+    from PySide6.QtGui import QDesktopServices
+
+    from trailhead import __version__
+
+    opened = []
+    monkeypatch.setattr(QDesktopServices, "openUrl", lambda url: opened.append(url.toString()) or True)
+    window.actions["report_bug"].trigger()
+    assert len(opened) == 1
+    assert opened[0].startswith("https://github.com/eds-austin/trailhead/issues/new?template=bug.yml&version=")
+    assert f"version={__version__}" in opened[0]

@@ -36,7 +36,7 @@ sidebar · Toggle detail pane · Alerts… · Dashboard
 
 **Data:** Refresh prices · Pending dividends… · Stock splits… · Manual price… · Manual dividend…
 
-**Help:** Keyboard shortcuts · About Trailhead
+**Help:** Keyboard shortcuts · Report a bug… · About Trailhead
 
 **Profile** (the name at the top right of the header): each profile · Try the demo (until you have a demo) · Reset
 demo… (while the demo is open) · Add profile… · Rename profile… · Remove a profile…
