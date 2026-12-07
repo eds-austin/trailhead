@@ -1,0 +1,62 @@
+name: Report a bug
+description: Something in Trailhead doesn't work as it should.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for taking the time. Please don't paste personal data here: this page is public.
+        If the problem only shows up with your own data, describe it in words, or email
+        feedback@ericstager.com instead.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you saw, including the exact text of any error message.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: The shortest way to make it happen again, if you know one.
+      placeholder: |
+        1.
+        2.
+        3.
+  - type: input
+    id: version
+    attributes:
+      label: Trailhead version
+      description: "Help → About Trailhead shows it, for example 0.1.1."
+    validations:
+      required: true
+  - type: dropdown
+    id: install
+    attributes:
+      label: How you installed it
+      options:
+        - Flatpak (Linux)
+        - Windows installer
+        - From source
+        - Other
+    validations:
+      required: true
+  - type: input
+    id: os
+    attributes:
+      label: Operating system and desktop
+      placeholder: "Fedora 45, KDE Plasma 6.5 / Windows 11 24H2"
+    validations:
+      required: true
+  - type: textarea
+    id: more
+    attributes:
+      label: Anything else
+      description: Screenshots, logs or other files help. Drag them into this box.

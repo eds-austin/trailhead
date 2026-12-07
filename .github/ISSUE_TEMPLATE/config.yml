@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Email instead
+    url: mailto:feedback@ericstager.com
+    about: No GitHub account, or something you'd rather not post in public? Email feedback@ericstager.com.
+  - name: Trailhead user guide
+    url: https://ericstager.com/trailhead/guide/
+    about: How to set up and use Trailhead.
