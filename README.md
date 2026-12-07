@@ -2,7 +2,7 @@
 
 *Trade the plan.* (Formerly Portfolio Tracker.)
 
-A desktop app for tracking portfolios (PySide6 / Qt Widgets). Fedora KDE first, portable to Windows.
+A desktop app for tracking portfolios (PySide6 / Qt Widgets). Fedora KDE first, also on Windows and macOS.
 Two portfolio types: **Stock Trading** (R multiples) and **Long-term Holdings** (buy-and-hold stocks, ETFs,
 income investments and precious metals).
 
@@ -86,16 +86,28 @@ It runs PyInstaller (`packaging/pyinstaller/trailhead.spec`, one folder in `dist
 per-user installer (`packaging/windows/trailhead.iss`): `%LOCALAPPDATA%\Programs\Trailhead`, a Start menu entry, an
 uninstaller, no administrator prompt. It isn't signed, so SmartScreen warns on first run.
 
+**macOS disk image** — on a Mac with Apple silicon, with [uv](https://docs.astral.sh/uv/) and the Xcode command line
+tools (`xcode-select --install`):
+
+```bash
+scripts/build-macos.sh   # → dist/Trailhead.app and dist/trailhead-<version>-macos-arm64.dmg
+```
+
+It renders the icon (`render_icons.py --iconset`, then `iconutil`), runs the same PyInstaller spec, which adds an app
+bundle on macOS, signs it ad hoc and packs it into a disk image with an Applications link. It isn't notarized, so
+Gatekeeper blocks the first open until it's allowed in System Settings ▸ Privacy & Security.
+
 **Release:** bump the version in `pyproject.toml` and `src/trailhead/__init__.py`, add a `<release>` with notes to
 `packaging/linux/io.github.eds_austin.Trailhead.metainfo.xml`, merge, then push a tag such as `v0.1.0`. The
-Packages workflow (`.github/workflows/release.yml`) builds the Flatpak and the Windows installer, smoke-tests the
-installer on a Windows runner, and publishes both in the release with those notes.
+Packages workflow (`.github/workflows/release.yml`) builds the Flatpak, the Windows installer and the macOS disk
+image, smoke-tests the installer and the disk image on Windows and macOS runners, and publishes all three in the
+release with those notes.
 
 ## Keyboard
 
 Ctrl+N new trade · Ctrl+D cash · F5 refresh · Ctrl+F search · Enter/Space expand row · Ctrl+E edit ·
 Del delete · Ctrl+B backup now · Ctrl+J detail pane · Ctrl+1…9 switch portfolio · Ctrl+0 dashboard · Ctrl+\\ collapse sidebar ·
-B / S switch BUY / SELL in the trade dialog.
+B / S switch BUY / SELL in the trade dialog. On a Mac, Ctrl is ⌘ Command, refresh is also ⌘R and delete is also ⌘⌫.
 
 ## Licenses
 
