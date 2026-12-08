@@ -52,3 +52,17 @@ now, so SmartScreen shows "Windows protected your PC" on first run; the website 
 past it (**More info** ▸ **Run anyway**). Build and test on native Windows, not WSL, since PyInstaller builds for the
 system it runs on. Then add a Windows job to `.github/workflows/release.yml` so one tag publishes both, and turn the
 website's "Planned" Windows card into a download.
+
+## Agent skills
+
+### Issue tracker
+
+GitHub Issues on `eds-austin/trailhead`, through the `gh` CLI. See `docs/agents/issue-tracker.md`.
+
+### Triage labels
+
+The five default labels: `needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`. See `docs/agents/triage-labels.md`.
+
+### Domain docs
+
+Single-context: `GLOSSARY.md` at the root, decisions in `docs/DECISIONS.md`. See `docs/agents/domain.md`.
