@@ -621,3 +621,14 @@ Choices made where PLAN.md / DESIGN_SYSTEM.md were silent or ambiguous.
   - Settings, About and Quit carry explicit menu roles, so macOS puts them in the application menu; every other
     action has no role, so Qt doesn't move anything else by guessing from its text.
   - The app asks for a dark colour scheme on macOS, so the native title bar stays dark when the Mac is in light mode.
+- **18-week SMA on the detail chart (2026-12-08).** Eric asked for an 18-week SMA beside the 18-day one, designed
+  with him on 2026-12-07. A week's close is its last bar's close, and every day of the week is drawn at that week's
+  own 18-week SMA, as TradingView does, so the line is a step and the current week's step moves with each new close
+  (rather than holding last week's value). Weeks are ISO weeks, so a holiday-short week still counts as one.
+  - Its own Trailhead-only token, `sma_weekly` (`#5FD3A0`, 1.5px, 70% alpha): a green distinct from `positive`
+    so it doesn't read as an up candle. Not part of the house style, like `sma`.
+  - Detail chart only (Stock Trading and Long-term). The hover peek is too small for two averages and keeps the
+    18-day SMA and its legend.
+  - The readout shows `SMA18d` and `SMA18w`, each in its line's colour, and leaves `SMA18w` out until 18 weeks are in.
+  - Stock Trading's detail loads 130 more days of bars so the weekly line spans the visible chart; it asks the
+    provider for them once per session, since a young stock has none. Long-term already loads two years.

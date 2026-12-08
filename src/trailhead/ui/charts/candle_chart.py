@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import html
 from dataclasses import dataclass, field
 from datetime import date
 from decimal import Decimal
@@ -30,6 +31,44 @@ def sma(closes: list[float], period: int = SMA_PERIOD) -> list[float | None]:
             run -= closes[i - period]
         out.append(run / period if i >= period - 1 else None)
     return out
+
+
+def weekly_sma(bars: list[Bar], period: int = SMA_PERIOD) -> list[float | None]:
+    """The 18-week SMA for each daily bar: the average of the last `period` weekly closes (a week's close is its last
+    bar's), so every day of a week carries that week's value and the current week's moves with its latest close.
+    None until `period` weeks are in."""
+    weeks: list[tuple[int, int]] = []  # (ISO year, week) of each week, in order
+    closes: list[float] = []
+    for b in bars:
+        wk = b.date.isocalendar()[:2]
+        if weeks and weeks[-1] == wk:
+            closes[-1] = float(b.close)  # type: ignore[arg-type]
+        else:
+            weeks.append(wk)
+            closes.append(float(b.close))  # type: ignore[arg-type]
+    by_week = dict(zip(weeks, sma(closes, period), strict=True))
+    return [by_week[b.date.isocalendar()[:2]] for b in bars]
+
+
+def step_edges(values: list[float | None]) -> tuple[list[float], list[float]]:
+    """A stepped line's bin edges and levels (pyqtgraph's stepMode="center") for per-bar values: one step per run of
+    equal values, from half a bar before its first bar to half a bar after its last. Bars without a value are left
+    out, so the line starts where the values do."""
+    xs: list[float] = []
+    ys: list[float] = []
+    for i, v in enumerate(values):
+        if v is None:
+            continue
+        if ys and xs[-1] == i - 0.5 and ys[-1] == v:
+            xs[-1] = i + 0.5
+            continue
+        if not ys:
+            xs.append(i - 0.5)
+        elif xs[-1] != i - 0.5:  # a gap: not expected, since the values only start late
+            break
+        ys.append(v)
+        xs.append(i + 0.5)
+    return xs, ys
 
 
 ENTRY_FIT_SPAN = 0.25  # draw the entry line if it is within this share of the chart's price span
@@ -168,7 +207,7 @@ def text_height(label: pg.TextItem) -> float:
 
 
 class CandleChart(QWidget):
-    """Full chart for the detail pane, or `compact` for the hover peek: candles, the SMA and level lines only (no
+    """Full chart for the detail pane, or `compact` for the hover peek: candles, the 18-day SMA and level lines only (no
     volume, readout, crosshair, R ladder or mouse interaction); the level prices are tags on the price axis so the
     candles run to the right edge."""
 
@@ -182,6 +221,7 @@ class CandleChart(QWidget):
         self.readout = QLabel(" ", self)  # parented first: setVisible on a parentless label flashes a window
         self.readout.setFont(theme.font("num"))
         self.readout.setProperty("role", "muted")
+        self.readout.setTextFormat(Qt.TextFormat.RichText)  # the SMA values are coloured like their lines
         v.addWidget(self.readout)
         self.readout.setVisible(not compact)
         self.glw = pg.GraphicsLayoutWidget()
@@ -206,6 +246,11 @@ class CandleChart(QWidget):
         self.sma_line = pg.PlotDataItem(pen=pen(theme.palette().sma, 1.25, alpha=0.7))
         self.price.addItem(self.sma_line, ignoreBounds=True)
         self.sma: list[float | None] = []
+        self.sma_weekly_line = None if compact else pg.PlotDataItem(
+            stepMode="center", pen=pen(theme.palette().sma_weekly, 1.5, alpha=0.7))
+        if self.sma_weekly_line is not None:
+            self.price.addItem(self.sma_weekly_line, ignoreBounds=True)
+        self.sma_weekly: list[float | None] = []
         self.vol_axis = IndexDateAxis()
         self.vol = self.volume = None
         if compact:
@@ -257,6 +302,9 @@ class CandleChart(QWidget):
         self.sma_line.setData([], [])
         self.close_line.setData([], [])
         self.sma = []
+        self.sma_weekly = []
+        if self.sma_weekly_line is not None:
+            self.sma_weekly_line.setData([], [])
         self._edge_tag = None
         if self.level_axis is not None:
             self.level_axis.set_tags([])
@@ -315,6 +363,10 @@ class CandleChart(QWidget):
         self.sma = sma([float(b.close) for b in bars])
         pts = [(i, v) for i, v in enumerate(self.sma) if v is not None]
         self.sma_line.setData([x for x, _ in pts], [v for _, v in pts])
+        if self.sma_weekly_line is not None:
+            self.sma_weekly = weekly_sma(bars)
+            xs, ys = step_edges(self.sma_weekly)
+            self.sma_weekly_line.setData(xs, ys)
         if self.volume is not None:
             vols = [float(b.volume or 0) for b in bars]
             colors = [p.positive if b.close >= b.open else p.negative for b in bars]
@@ -437,10 +489,16 @@ class CandleChart(QWidget):
         if i > 0 and self.bars[i - 1].close:
             chg = "  " + fmt.signed_pct((b.close - self.bars[i - 1].close) / self.bars[i - 1].close)  # type: ignore[operator]
         vol = f"  V {fmt.compact_money(b.volume).lstrip('$')}" if b.volume else ""
-        m = self.sma[i] if i < len(self.sma) else None
-        ma = f"  SMA{SMA_PERIOD} {fmt.price(Decimal(str(round(m, 4))))}" if m is not None else ""
-        self.readout.setText(f"{self.symbol}  {b.date:%Y-%m-%d}  O {fmt.price(b.open)}  H {fmt.price(b.high)}  "
-                             f"L {fmt.price(b.low)}  C {fmt.price(b.close)}{chg}{vol}{ma}")
+        p = theme.palette()
+        ma = ""
+        for name, values, color in ((f"SMA{SMA_PERIOD}d", self.sma, p.sma),
+                                    (f"SMA{SMA_PERIOD}w", self.sma_weekly, p.sma_weekly)):
+            m = values[i] if i < len(values) else None
+            if m is not None:
+                ma += f"  <span style='color:{color}'>{name} {fmt.price(Decimal(str(round(m, 4))))}</span>"
+        text = (f"{self.symbol}  {b.date:%Y-%m-%d}  O {fmt.price(b.open)}  H {fmt.price(b.high)}  "
+                f"L {fmt.price(b.low)}  C {fmt.price(b.close)}{chg}{vol}")
+        self.readout.setText(f"<span style='white-space:pre'>{html.escape(text)}{ma}</span>")
 
     def _mouse_moved(self, evt) -> None:
         pos = evt[0]

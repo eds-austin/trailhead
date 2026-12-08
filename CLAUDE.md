@@ -59,3 +59,17 @@ Decided: a disk image for Apple silicon (`scripts/build-macos.sh`, the same PyIn
 or later, not notarized for now (ad-hoc signature; **System Settings** ▸ **Privacy & Security** ▸ **Open Anyway** on
 first open). It builds only on a Mac; the `macos` job in `.github/workflows/release.yml` builds and smoke-tests it, and
 Eric tests builds on his own Mac. On a Mac, shortcut text comes from `trailhead.keys` (⌘ rather than Ctrl).
+
+## Agent skills
+
+### Issue tracker
+
+GitHub Issues on `eds-austin/trailhead`, through the `gh` CLI. See `docs/agents/issue-tracker.md`.
+
+### Triage labels
+
+The five default labels: `needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`. See `docs/agents/triage-labels.md`.
+
+### Domain docs
+
+Single-context: `GLOSSARY.md` at the root, decisions in `docs/DECISIONS.md`. See `docs/agents/domain.md`.
