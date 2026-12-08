@@ -33,6 +33,7 @@ class Palette:
     info: str = "#9A8CFF"
     # Chart series
     sma: str = "#D66BD9"  # 18-day moving average on candle charts (drawn at 70% alpha)
+    sma_weekly: str = "#5FD3A0"  # 18-week moving average on the detail chart (a step, drawn at 70% alpha)
 
 
 DARK = Palette()

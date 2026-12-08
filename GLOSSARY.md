@@ -44,6 +44,15 @@ A company handing its shareholders shares of a new company, with a stated share 
 the new shares from the ex-date.
 _Avoid_: Odd split, demerger
 
+**18-day SMA**:
+The average of the last 18 daily closes, drawn as a magenta line on the candle charts. Shown as `SMA18d`.
+_Avoid_: SMA18, moving average (ambiguous now that there are two)
+
+**18-week SMA**:
+The average of the last 18 weekly closes (each week's last close, the current week's latest), drawn on the detail
+chart as a green step that holds one value across each week. Shown as `SMA18w`.
+_Avoid_: Weekly MA, 90-day SMA
+
 ## What needs doing
 
 **Attention item**:
