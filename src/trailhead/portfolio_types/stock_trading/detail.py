@@ -22,6 +22,7 @@ from ...ui.widgets.badge import Badge
 from ...ui.widgets.common import button, icon_button, label
 from ...ui.widgets.pill import LevelPill
 
+WEEKLY_WARMUP = timedelta(days=130)  # ~18 weeks before the visible bars, so the 18-week SMA spans the chart
 LADDER_KS = ["-1", "-0.5", "0", "1", "2", "3", "6", "9", "12", "15", "18"]
 
 
@@ -160,6 +161,7 @@ class DetailPane(QFrame):
         body.addWidget(self.cards_scroll)
         v.addLayout(body, 1)
         self._fetching: set[str] = set()
+        self._history_asked: set[str] = set()  # fetched once this session for the weekly SMA's warm-up
 
     def show_position(self, pv: PositionView | None, snap: PortfolioSnapshot | None) -> None:
         self.pv, self.snap = pv, snap
@@ -199,11 +201,14 @@ class DetailPane(QFrame):
             return
         today = self.ctx.today()
         end = pv.position.close_date or today
-        start = min(pv.position.open_date - timedelta(days=45), end - timedelta(days=183))
+        start = min(pv.position.open_date - timedelta(days=45), end - timedelta(days=183)) - WEEKLY_WARMUP
         bars = self.ctx.repos.market.bars(pv.symbol, start, end + timedelta(days=10))
-        if (not bars or bars[0].date > pv.position.open_date) and self.ctx.market is not None \
-                and pv.symbol not in self._fetching:
+        # the warm-up weeks are asked for once: a young stock has no history that far back
+        short = not bars or bars[0].date > pv.position.open_date \
+            or (bars[0].date > start + timedelta(days=10) and pv.symbol not in self._history_asked)
+        if short and self.ctx.market is not None and pv.symbol not in self._fetching:
             self._fetching.add(pv.symbol)
+            self._history_asked.add(pv.symbol)
             self.loading.setText("Loading history…")
             sym = pv.symbol
             self.ctx.market.fetch_history(sym, start, lambda res, s=sym: self._fetched(s, res))
