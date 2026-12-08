@@ -201,9 +201,10 @@ table. Press Ctrl+J again to close it.
 
 ![The detail pane for NVDA: a candle chart with the target, stop and entry lines on the left, and the lot's ladder card on the right](images/detail-pane.png "The chart shows the trade's levels; the card shows the lot's ladder, with ✓ for milestones reached and ◆ for the next one.")
 
-The chart on the left shows daily candles with an 18-day moving average and volume, and the trade's levels: the entry,
-the current stop, the next target and the R ladder. Buys and sells are marked on the candles, an **E** marks the next
-earnings date, and small ticks mark dividend ex-dates. Hover over the chart to read a day's prices.
+The chart on the left shows daily candles with volume, the 18-day moving average in magenta and the 18-week moving
+average as a green step, and the trade's levels: the entry, the current stop, the next target and the R ladder. Buys
+and sells are marked on the candles, an **E** marks the next earnings date, and small ticks mark dividend ex-dates.
+Hover over the chart to read a day's prices.
 
 On the right is a card for each open lot:
 
