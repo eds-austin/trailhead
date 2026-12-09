@@ -20,7 +20,7 @@ from ...portfolio_types.long_term.service import Reinvestment, record_dividend
 from .. import format as fmt
 from ..widgets.common import label
 from ..widgets.number_edit import NumberEdit
-from .base import AppDialog, FieldGrid, inset_panel
+from .base import AppDialog, FieldGrid, align_labels, inset_panel
 
 
 def _qdate(d: date) -> QDate:
@@ -91,6 +91,7 @@ class ConfirmDividendDialog(AppDialog):
         self.r_box = QWidget()
         self.r_box.setLayout(rg)
         self.body.addWidget(self.r_box)
+        align_labels(g, rg)
         panel, pv = inset_panel()
         self.line = label("", font_token="num")
         self.line.setWordWrap(True)

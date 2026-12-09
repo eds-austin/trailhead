@@ -34,7 +34,7 @@ from .. import theme
 from ..widgets.common import label
 from ..widgets.number_edit import NumberEdit
 from ..widgets.segmented import Segmented
-from .base import AppDialog, FieldGrid, inset_panel
+from .base import AppDialog, FieldGrid, align_labels, inset_panel
 from .symbol_picker_dialog import UnknownSymbolMixin
 from .trade_dialog import low_cash_warning
 
@@ -156,6 +156,7 @@ class HoldingTradeDialog(UnknownSymbolMixin, AppDialog):
         self.notes.setPlaceholderText("Optional")
         ng.add("notes", "Notes", self.notes, span=2)
         self.body.addLayout(ng)
+        align_labels(g, ng)
 
         self.side.changed.connect(lambda _k: self._on_side())
         self.kind.changed.connect(lambda _k: self._on_kind())
