@@ -636,3 +636,10 @@ Choices made where PLAN.md / DESIGN_SYSTEM.md were silent or ambiguous.
   - The readout shows `SMA18d` and `SMA18w`, each in its line's colour, and leaves `SMA18w` out until 18 weeks are in.
   - Stock Trading's detail loads 130 more days of bars so the weekly line spans the visible chart; it asks the
     provider for them once per session, since a young stock has none. Long-term already loads two years.
+- **Releases don't wait for the Mac build (2026-12-08).** GitHub's Apple silicon runners were busy for three of the
+  first five macOS runs, and a job that waits 15 minutes for one is cancelled, which held back the whole release:
+  v0.1.3's Linux and Windows builds were published by hand from the workflow's artifacts. Eric chose to publish
+  Linux and Windows without waiting. The `release` job now needs only the Flatpak and the installer, and a
+  `release-macos` job uploads the disk image to the published release once the `macos` job succeeds; re-running a
+  cancelled `macos` job runs it again. The release notes still describe all three, so a Mac user may briefly find no
+  disk image.
