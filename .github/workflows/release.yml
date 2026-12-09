@@ -152,9 +152,12 @@ jobs:
           name: macos
           path: dist/trailhead-*-macos-arm64.dmg
 
+  # GitHub's Mac runners are often busy, and a macos job that waits too long is cancelled, so the release doesn't
+  # wait for it: it publishes the Flatpak and the installer, and release-macos adds the disk image when it's built.
+  # If the macos job was cancelled, re-run it (Re-run failed jobs); release-macos runs again with it.
   release:
     if: startsWith(github.ref, 'refs/tags/')
-    needs: [flatpak, windows, macos]
+    needs: [flatpak, windows]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -162,8 +165,12 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
+          name: flatpak
           path: packages
-          merge-multiple: true
+      - uses: actions/download-artifact@v4
+        with:
+          name: windows
+          path: packages
       - name: Publish the release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -200,3 +207,19 @@ jobs:
           gh release create "$GITHUB_REF_NAME" packages/* \
             --repo "$GITHUB_REPOSITORY" --title "Trailhead ${GITHUB_REF_NAME#v}" --notes-file notes.md \
             $([[ "$GITHUB_REF_NAME" == *dev* || "$GITHUB_REF_NAME" == *rc* ]] && echo --prerelease)
+
+  release-macos:
+    if: startsWith(github.ref, 'refs/tags/')
+    needs: [release, macos]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: macos
+          path: packages
+      - name: Add the disk image to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "$GITHUB_REF_NAME" packages/*.dmg --clobber --repo "$GITHUB_REPOSITORY"

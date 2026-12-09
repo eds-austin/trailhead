@@ -100,8 +100,10 @@ Gatekeeper blocks the first open until it's allowed in System Settings ▸ Priva
 **Release:** bump the version in `pyproject.toml` and `src/trailhead/__init__.py`, add a `<release>` with notes to
 `packaging/linux/io.github.eds_austin.Trailhead.metainfo.xml`, merge, then push a tag such as `v0.1.0`. The
 Packages workflow (`.github/workflows/release.yml`) builds the Flatpak, the Windows installer and the macOS disk
-image, smoke-tests the installer and the disk image on Windows and macOS runners, and publishes all three in the
-release with those notes.
+image, smoke-tests the installer and the disk image on Windows and macOS runners, and publishes the release with
+those notes. It doesn't wait for the Mac: the Flatpak and the installer go out first, and the disk image is added when
+its build finishes. GitHub's Mac runners are often busy; if the `macos` job is cancelled after waiting, re-run it
+(**Re-run failed jobs**) and the disk image is added then.
 
 ## Keyboard
 
