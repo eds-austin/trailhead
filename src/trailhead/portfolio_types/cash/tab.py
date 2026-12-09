@@ -16,6 +16,7 @@ from ...core.cash import AccountView, CashSnapshot
 from ...core.models import CashTxn, CashTxnKind, Portfolio
 from ...core.stats import PERIOD_LABELS, PeriodKey, period_for
 from ...data.repo import RepoError
+from ...keys import shortcut_text
 from ...ui import format as fmt
 from ...ui.dialogs.base import confirm, info
 from ...ui.theme import tokens
@@ -82,7 +83,7 @@ class CashTab(QWidget):
         self.filter.setToolTip("All includes closed accounts")
         self.filter.changed.connect(self._on_filter)
         bar.addWidget(self.filter)
-        self.search = SearchField("Search accounts  (Ctrl+F)")
+        self.search = SearchField(f"Search accounts  ({shortcut_text('Ctrl+F')})")
         self.search.setFixedWidth(240)
         self.search.textChanged.connect(self._on_search)
         bar.addWidget(self.search)

@@ -1,6 +1,6 @@
 [project]
 name = "trailhead"
-version = "0.1.2"
+version = "0.1.3"
 description = "Desktop tracker for an R-multiple stock-trading portfolio"
 readme = "README.md"
 license = "GPL-3.0-or-later AND OFL-1.1 AND ISC"

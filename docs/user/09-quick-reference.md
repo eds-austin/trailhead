@@ -4,23 +4,23 @@ Everything in one place, for looking up rather than reading.
 
 ## Keyboard shortcuts
 
-| Keys | Action |
-|---|---|
-| Ctrl+N | New trade (New Account in a Cash portfolio) |
-| Ctrl+D | Move Money (Cash portfolio) |
-| Ctrl+E | Edit the selected trade |
-| Del | Delete the selected trade |
-| F5 | Refresh prices |
-| Ctrl+F | Search for a symbol |
-| Enter or Space | Unfold or fold the selected position |
-| Ctrl+J | Open or close the detail pane |
-| Ctrl+0 | Dashboard |
-| Ctrl+1 … Ctrl+9 | Portfolios, in sidebar order |
-| Ctrl+\\ | Collapse or expand the sidebar |
-| Ctrl+B | Back up now |
-| Ctrl+, | Settings |
-| Ctrl+Q | Quit (backs up first) |
-| B / S / H / C | In the trade dialog: switch to BUY, SELL, SHORT or COVER |
+| Windows and Linux | Mac | Action |
+|---|---|---|
+| Ctrl+N | ⌘N | New trade (New Account in a Cash portfolio) |
+| Ctrl+D | ⌘D | Move Money (Cash portfolio) |
+| Ctrl+E | ⌘E | Edit the selected trade |
+| Del | ⌘⌫ or Del | Delete the selected trade |
+| F5 | ⌘R or F5 | Refresh prices |
+| Ctrl+F | ⌘F | Search for a symbol |
+| Enter or Space | Return or Space | Unfold or fold the selected position |
+| Ctrl+J | ⌘J | Open or close the detail pane |
+| Ctrl+0 | ⌘0 | Dashboard |
+| Ctrl+1 … Ctrl+9 | ⌘1 … ⌘9 | Portfolios, in sidebar order |
+| Ctrl+\\ | ⌘\\ | Collapse or expand the sidebar |
+| Ctrl+B | ⌘B | Back up now |
+| Ctrl+, | ⌘, | Settings |
+| Ctrl+Q | ⌘Q | Quit (backs up first) |
+| B / S / H / C | B / S / H / C | In the trade dialog: switch to BUY, SELL, SHORT or COVER |
 
 **Help ▸ Keyboard shortcuts** shows the list in the app.
 
@@ -37,6 +37,8 @@ sidebar · Toggle detail pane · Alerts… · Dashboard
 **Data:** Refresh prices · Pending dividends… · Stock splits… · Manual price… · Manual dividend…
 
 **Help:** Keyboard shortcuts · Report a bug… · About Trailhead
+
+On a Mac, **About Trailhead**, **Settings…** and **Quit Trailhead** are in the **Trailhead** menu instead.
 
 **Profile** (the name at the top right of the header): each profile · Try the demo (until you have a demo) · Reset
 demo… (while the demo is open) · Add profile… · Rename profile… · Remove a profile…
@@ -222,6 +224,7 @@ How you run Trailhead from a command line depends on how you installed it:
 | Installed with | Command |
 |---|---|
 | The Windows installer | `"%LOCALAPPDATA%\Programs\Trailhead\Trailhead.exe"` (in Command Prompt) |
+| The Mac disk image | `/Applications/Trailhead.app/Contents/MacOS/Trailhead` (in Terminal) |
 | The Linux Flatpak | `flatpak run io.github.eds_austin.Trailhead` |
 | Linux, from the source code | `trailhead` |
 
@@ -270,6 +273,53 @@ To stop it:
 
 ```bat
 schtasks /Delete /TN "Trailhead alerts" /F
+```
+
+### Check alerts on a schedule (Mac)
+
+This sets up a launchd job that runs the check every 15 minutes while you're logged in. With `--market-hours` it does
+nothing outside market hours, whatever your time zone.
+
+1. Open Terminal.
+2. Paste this and press Return:
+
+   ```bash
+   mkdir -p ~/Library/LaunchAgents
+   cat > ~/Library/LaunchAgents/io.github.eds_austin.Trailhead.alerts.plist <<EOF
+   <?xml version="1.0" encoding="UTF-8"?>
+   <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+   <plist version="1.0">
+   <dict>
+     <key>Label</key><string>io.github.eds_austin.Trailhead.alerts</string>
+     <key>ProgramArguments</key>
+     <array>
+       <string>/Applications/Trailhead.app/Contents/MacOS/Trailhead</string>
+       <string>--check-alerts</string>
+       <string>--market-hours</string>
+     </array>
+     <key>StartInterval</key><integer>900</integer>
+     <key>StandardOutPath</key><string>$HOME/Library/Logs/Trailhead alerts.log</string>
+     <key>StandardErrorPath</key><string>$HOME/Library/Logs/Trailhead alerts.log</string>
+   </dict>
+   </plist>
+   EOF
+   launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/io.github.eds_austin.Trailhead.alerts.plist
+   ```
+
+It runs once straight away, then every 15 minutes, and starts again by itself when you next log in. While the Mac is
+asleep it doesn't run; it catches up once when the Mac wakes.
+
+To see what it's been doing, open **Trailhead alerts.log** in the Console app (under **Log Reports**), or:
+
+```bash
+tail ~/Library/Logs/"Trailhead alerts.log"
+```
+
+To stop it:
+
+```bash
+launchctl bootout gui/$(id -u)/io.github.eds_austin.Trailhead.alerts
+rm ~/Library/LaunchAgents/io.github.eds_austin.Trailhead.alerts.plist
 ```
 
 ### Check alerts on a schedule (Linux)
@@ -335,10 +385,11 @@ Trailhead keeps its files in a data folder, which depends on how you installed i
 | Installed with | Data folder | Program |
 |---|---|---|
 | The Windows installer | `%LOCALAPPDATA%\Trailhead\` | `%LOCALAPPDATA%\Programs\Trailhead\` |
+| The Mac disk image | `~/Library/Application Support/Trailhead/` | `/Applications/Trailhead.app` |
 | The Linux Flatpak | `~/.var/app/io.github.eds_austin.Trailhead/data/Trailhead/` | Managed by Flatpak |
 | Linux, from the source code | `~/.local/share/Trailhead/` | Wherever you installed it |
 
-Automatic backups go to **Trailhead Backups** in your Documents folder on both systems.
+Automatic backups go to **Trailhead Backups** in your Documents folder on every system.
 
 | What | Where |
 |---|---|

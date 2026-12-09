@@ -5,6 +5,7 @@ from __future__ import annotations
 from PySide6.QtCore import QPoint, QSize, Qt, Signal
 from PySide6.QtWidgets import QButtonGroup, QFrame, QHBoxLayout, QLabel, QPushButton, QVBoxLayout, QWidget
 
+from ...keys import shortcut_text
 from .. import theme
 from ..theme import tokens
 
@@ -64,7 +65,7 @@ class Sidebar(QFrame):
         self._v.addStretch(1)
         self.toggle_btn = self._make_button("Collapse", "panel-left-close")
         self.toggle_btn.setCheckable(False)
-        self.toggle_btn.setToolTip("Collapse sidebar (Ctrl+\\)")
+        self.toggle_btn.setToolTip("Collapse sidebar (" + shortcut_text("Ctrl+\\") + ")")
         self.toggle_btn.clicked.connect(lambda: self.set_collapsed(not self._collapsed))
         self._v.addWidget(self.toggle_btn)
         self.settings_btn = self._make_button("Settings", "settings")
@@ -92,7 +93,8 @@ class Sidebar(QFrame):
         self.toggle_btn.setIcon(theme.icon(icon, p.text_muted, 18, active_color=p.text))
         self.toggle_btn.setProperty("label", "Expand" if collapsed else "Collapse")
         self._apply_mode(self.toggle_btn)
-        self.toggle_btn.setToolTip(("Expand" if collapsed else "Collapse") + " sidebar (Ctrl+\\)")
+        verb = "Expand" if collapsed else "Collapse"
+        self.toggle_btn.setToolTip(f"{verb} sidebar (" + shortcut_text("Ctrl+\\") + ")")
         if changed and emit:
             self.collapsed_changed.emit(collapsed)
 

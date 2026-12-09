@@ -1,6 +1,6 @@
-# PyInstaller spec — Windows one-folder build (also works on Linux for a smoke test).
+# PyInstaller spec — the Windows one-folder build and the macOS app bundle (also works on Linux for a smoke test).
 #   uv run --with pyinstaller pyinstaller packaging/pyinstaller/trailhead.spec --noconfirm
-# Output: dist/Trailhead/Trailhead(.exe)
+# Output: dist/Trailhead/Trailhead(.exe); on macOS also dist/Trailhead.app (scripts/build-macos.sh makes its icon first).
 # -*- mode: python ; coding: utf-8 -*-
 import sys
 from pathlib import Path
@@ -29,6 +29,8 @@ QT_EXCLUDES = [f"PySide6.{m}" for m in (
     "QtDesigner", "QtHelp", "QtScxml", "QtRemoteObjects", "QtSpatialAudio", "QtTextToSpeech", "QtHttpServer")]
 if sys.platform == "win32":
     hiddenimports += collect_submodules("winrt")
+elif sys.platform == "darwin":
+    hiddenimports += collect_submodules("rubicon")  # desktop-notifier's bridge to UNUserNotificationCenter
 else:
     hiddenimports += collect_submodules("dbus_fast")
 
@@ -43,20 +45,26 @@ a = Analysis(  # noqa: F821
 )
 pyz = PYZ(a.pure)  # noqa: F821
 icon = str(ROOT / "packaging" / "icons" / "trailhead.ico") if sys.platform == "win32" else None
+APP_ID = "io.github.eds_austin.Trailhead"
+COPYRIGHT = "Copyright \u00a9 2026 Eric Stager. GPL-3.0-or-later."
+
+
+def project_version() -> str:
+    import tomllib
+
+    return tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))["project"]["version"]
 
 
 def version_file() -> str:
     """The .exe's version details (Properties > Details, and the name Task Manager shows), from pyproject.toml."""
-    import tomllib
-
-    version = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))["project"]["version"]
+    version = project_version()
     numbers = (*(int(n) for n in version.split(".")[:3]), 0)
     strings = {
         "CompanyName": "Eric Stager",
         "FileDescription": "Trailhead",
         "FileVersion": version,
         "InternalName": "Trailhead",
-        "LegalCopyright": "Copyright \u00a9 2026 Eric Stager. GPL-3.0-or-later.",
+        "LegalCopyright": COPYRIGHT,
         "OriginalFilename": "Trailhead.exe",
         "ProductName": "Trailhead",
         "ProductVersion": version,
@@ -91,3 +99,22 @@ exe = EXE(  # noqa: F821
     version=version_file() if sys.platform == "win32" else None,
 )
 coll = COLLECT(exe, a.binaries, a.datas, strip=False, upx=False, name="Trailhead")  # noqa: F821
+
+if sys.platform == "darwin":
+    mac_icon = ROOT / "build" / "macos" / "Trailhead.icns"  # from scripts/build-macos.sh
+    app = BUNDLE(  # noqa: F821
+        coll,
+        name="Trailhead.app",
+        icon=str(mac_icon) if mac_icon.exists() else None,
+        bundle_identifier=APP_ID,
+        version=project_version(),
+        info_plist={
+            "CFBundleName": "Trailhead",
+            "CFBundleDisplayName": "Trailhead",
+            "CFBundleVersion": project_version(),
+            "NSHumanReadableCopyright": COPYRIGHT,
+            "LSApplicationCategoryType": "public.app-category.finance",
+            "LSMinimumSystemVersion": "14.0",  # PySide6 6.12's wheels need Sonoma
+            "NSHighResolutionCapable": True,
+        },
+    )

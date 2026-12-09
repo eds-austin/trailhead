@@ -263,7 +263,7 @@ trailhead --check-alerts --market-hours
 
 refreshes prices, checks every portfolio, posts new alerts to Discord and exits. With `--market-hours` it does
 nothing outside weekdays 9:25 AM to 4:30 PM New York time, so you can run it every 15 minutes around the clock. The
-appendix shows how to schedule it with a systemd timer.
+appendix shows how to schedule it with Task Scheduler on Windows, launchd on a Mac or a systemd timer on Linux.
 
 > [!NOTE]
 > The app and the command share one alert log. Whichever finds an alert first announces it; the other stays quiet,

@@ -6,7 +6,7 @@ trade. A key component of success is daily tracking of your open trades in terms
 called R in this system. This process keeps the risk-to-reward ratio front and center, and lets you calculate
 your system's expectancy. This ongoing tracking of trades is a key to a profitable system.
 
-Trailhead is a desktop app for Windows and Linux that records the plan you set when you enter a trade, watches your
+Trailhead is a desktop app for Windows, macOS and Linux that records the plan you set when you enter a trade, watches your
 positions against it, and tells you when the plan calls for action.
 
 R is what you stand to lose if your initial stop is hit, and Trailhead measures every result in it: a trade that

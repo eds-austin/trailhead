@@ -19,6 +19,7 @@ from ...core.metals import display_symbol, is_bullion
 from ...core.models import CashEvent, Portfolio, Side, Trade
 from ...core.stats import PERIOD_LABELS, PeriodKey, period_for
 from ...data.repo import RepoError
+from ...keys import shortcut_text
 from ...ui import format as fmt
 from ...ui.dialogs.base import confirm, info
 from ...ui.theme import tokens
@@ -110,7 +111,7 @@ class LongTermTab(QWidget):
         self.filter.setToolTip("Open shows only current holdings")
         self.filter.changed.connect(self._on_filter)
         bar.addWidget(self.filter)
-        self.search = SearchField("Search symbol  (Ctrl+F)")
+        self.search = SearchField(f"Search symbol  ({shortcut_text('Ctrl+F')})")
         self.search.setFixedWidth(240)
         self.search.textChanged.connect(self._on_search)
         bar.addWidget(self.search)

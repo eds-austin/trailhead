@@ -1,6 +1,7 @@
 """Render the app icon PNGs and the Windows .ico from the SVG sources in packaging/icons/src.
 
     uv run python packaging/icons/render_icons.py
+    uv run python packaging/icons/render_icons.py --iconset build/Trailhead.iconset   # macOS, for iconutil
 
 Each size uses the variant drawn for it: 16 and 32 drop the end dot and thicken the lines, 48 drops
 the dashes, 64 and up use the full mark. The scalable icon and the in-app icon are src/full.svg.
@@ -34,19 +35,39 @@ def source_for(size: int) -> Path:
     return SRC / "full.svg"
 
 
-def render(svg: Path, size: int) -> QImage:
+def render(svg: Path, size: int, margin: float = 0.0) -> QImage:
     renderer = QSvgRenderer(QByteArray(svg.read_bytes()))
     img = QImage(size, size, QImage.Format.Format_ARGB32_Premultiplied)
     img.fill(Qt.GlobalColor.transparent)
     p = QPainter(img)
     p.setRenderHint(QPainter.RenderHint.Antialiasing)
-    renderer.render(p, QRectF(0, 0, size, size))
+    inset = size * margin
+    renderer.render(p, QRectF(inset, inset, size - 2 * inset, size - 2 * inset))
     p.end()
     return img
 
 
+# Apple's icon grid: the artwork is 824 px on a 1024 px canvas, so a full-bleed icon would look oversized in the Dock.
+MAC_MARGIN = 100 / 1024
+MAC_ICONSET = {f"icon_{pt}x{pt}{'@2x' if scale == 2 else ''}.png": pt * scale
+               for pt in (16, 32, 128, 256, 512) for scale in (1, 2)}
+
+
+def write_iconset(folder: Path) -> None:
+    """The PNGs `iconutil -c icns` turns into the macOS app icon; each pixel size uses its own variant."""
+    folder.mkdir(parents=True, exist_ok=True)
+    for name, px in MAC_ICONSET.items():
+        # Judge the variant by the drawn size, which the margin makes smaller than the canvas.
+        drawn = round(px * (1 - 2 * MAC_MARGIN))
+        if not render(source_for(drawn), px, MAC_MARGIN).save(str(folder / name)):
+            raise OSError(f"Could not write {folder / name}")
+
+
 def main() -> int:
     _app = QGuiApplication.instance() or QGuiApplication(sys.argv[:1])
+    if len(sys.argv) == 3 and sys.argv[1] == "--iconset":
+        write_iconset(Path(sys.argv[2]))
+        return 0
     for size in SIZES:
         render(source_for(size), size).save(str(HERE / f"{size}.png"))
     # Windows .ico: ImageMagick packs the hand-tuned small sizes; Qt's ico writer stores one image only.

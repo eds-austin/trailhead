@@ -6,8 +6,9 @@ portfolio together. If you'd like to look around first, start with the demo.
 
 ## Install Trailhead
 
-Trailhead runs on Windows 10 and 11 (64-bit) and on Linux. Both downloads are on the
-[latest release](https://github.com/eds-austin/trailhead/releases/latest) page.
+Trailhead runs on Windows 10 and 11 (64-bit), on Macs with Apple silicon (M1 or later, macOS 14 Sonoma or later),
+and on Linux. All three downloads are on the [latest release](https://github.com/eds-austin/trailhead/releases/latest)
+page.
 
 ### On Windows
 
@@ -32,9 +33,26 @@ Trailhead opens when the installer finishes, and it's in the Start menu from the
 
 The Flatpak uses the KDE runtime from Flathub, which most distributions already have set up.
 
+### On a Mac
+
+1. Download **trailhead-…-macos-arm64.dmg** from the latest release.
+2. Open the downloaded file, and drag **Trailhead** onto **Applications** in the window that appears.
+3. Open Trailhead from Applications or Launchpad. macOS won't open it the first time, because Trailhead isn't
+   notarized by Apple yet. Click **Done**.
+4. Open **System Settings ▸ Privacy & Security**, scroll down to **Security**, and click **Open Anyway** next to the
+   message about Trailhead. Confirm with **Open Anyway** and your password or Touch ID.
+
+Trailhead opens, and from then on it opens like any other app. You can eject the disk image and delete it.
+
 > [!NOTE]
-> To update, install the new release the same way, over the old one. Your portfolios aren't part of the program, so
-> updating, or uninstalling, leaves them where they are. Chapter 8 says where that is.
+> Trailhead's shortcuts are written here as they are on Windows and Linux. On a Mac, press ⌘ Command wherever this
+> manual says Ctrl: ⌘N for a new trade, ⌘, for Settings. Refresh prices is ⌘R as well as F5, and Delete trade is
+> ⌘⌫ as well as Del. Settings and Quit are in the **Trailhead** menu rather than **Edit** and **File**.
+
+> [!NOTE]
+> To update, install the new release the same way, over the old one; on a Mac, choose **Replace** when Finder asks.
+> Your portfolios aren't part of the program, so updating, or uninstalling, leaves them where they are. Chapter 8
+> says where that is.
 
 ## Try the demo
 
