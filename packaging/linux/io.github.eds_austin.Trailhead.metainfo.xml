@@ -80,6 +80,15 @@
   </supports>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.1.3" date="2026-12-08">
+      <description>
+        <p>Trailhead now runs on Macs.</p>
+        <ul>
+          <li>A disk image for Macs with Apple silicon (M1 or later) and macOS 14 Sonoma or later: open it and drag Trailhead into Applications</li>
+          <li>On a Mac, shortcuts use ⌘ Command, refresh is also ⌘R, delete trade is also ⌘⌫, and Settings and Quit are in the Trailhead menu</li>
+        </ul>
+      </description>
+    </release>
     <release version="0.1.2" date="2026-12-08">
       <description>
         <p>An 18-week moving average on each position's chart, and a quicker way to report a bug.</p>
