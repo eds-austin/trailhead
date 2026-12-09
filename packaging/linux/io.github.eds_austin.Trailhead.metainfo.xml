@@ -80,6 +80,16 @@
   </supports>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.1.2" date="2026-12-08">
+      <description>
+        <p>An 18-week moving average on each position's chart, and a quicker way to report a bug.</p>
+        <ul>
+          <li>The chart in the detail pane shows the 18-week moving average as a green step beside the 18-day one, and the readout above it gives both values</li>
+          <li>Help ▸ Report a bug… opens the bug form on GitHub with your Trailhead version and system filled in; you see the whole form before sending it</li>
+          <li>On Windows, the file properties of Trailhead.exe and the installer show the app's name and version</li>
+        </ul>
+      </description>
+    </release>
     <release version="0.1.1" date="2026-12-05">
       <description>
         <p>Trailhead now runs on Windows.</p>
