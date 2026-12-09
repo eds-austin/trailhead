@@ -29,7 +29,7 @@ from ..loaded import load_portfolio
 from ..stock_trading.positions_view import PositionsView
 from .kpis import KPI_CARDS, compute_kpis
 from .service import linked_names
-from .table_model import COLUMNS, NODE_ROLE, CashAccountsModel, action_buttons
+from .table_model import COL_INDEX, COLUMNS, NODE_ROLE, CashAccountsModel, action_buttons
 
 
 class CashTab(QWidget):
@@ -145,6 +145,10 @@ class CashTab(QWidget):
                 restored = False
         if not restored:
             self.view.header().setSortIndicator(-1, Qt.SortOrder.AscendingOrder)
+        # A layout saved before the Account column grew keeps its old, narrower width: widen it.
+        name = COL_INDEX["name"]
+        if self.view.columnWidth(name) < COLUMNS[name].width:
+            self.view.setColumnWidth(name, COLUMNS[name].width)
         ui = s.get(f"ui.tab.{self.pid}") or {}
         i = self.period.findData(ui.get("period"))
         if i >= 0:

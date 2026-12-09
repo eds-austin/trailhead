@@ -650,3 +650,6 @@ Choices made where PLAN.md / DESIGN_SYSTEM.md were silent or ambiguous.
   `release-macos` job uploads the disk image to the published release once the `macos` job succeeds; re-running a
   cancelled `macos` job runs it again. The release notes still describe all three, so a Mac user may briefly find no
   disk image.
+- **Wider Account column in Cash (2026-12-08, user request).** At 180 px, names like "Personal Brokerage Cash" were
+  cut off once the tree's expander took its share. The default is now 240 px, and restoring a saved layout widens
+  the column to at least that, so existing layouts pick it up; it can still be dragged wider.

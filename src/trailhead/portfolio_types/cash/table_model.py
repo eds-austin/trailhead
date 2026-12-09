@@ -21,7 +21,7 @@ from ..stock_trading.table_model import CELL_ROLE, NODE_ROLE, ROW_STATE_ROLE, SO
 from .attention import account_key
 
 COLUMNS: list[Column] = [
-    Column("name", "Account", "l", 180),
+    Column("name", "Account", "l", 240),
     Column("kind", "Type", "l", 120),
     Column("institution", "Institution", "l", 160, tooltip="Bank or broker, and the fund's symbol"),
     Column("linked", "Linked to", "l", 130, tooltip="Portfolios whose buys, sells and dividends settle here"),
