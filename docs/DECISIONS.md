@@ -604,7 +604,7 @@ Choices made where PLAN.md / DESIGN_SYSTEM.md were silent or ambiguous.
   points to Task Scheduler's Last Run Result for the outcome. Eric rewrote the preface's opening (2026-12-06).
 - **macOS distribution (started 2026-12-07).** Trailhead ships for Macs with Apple silicon as a disk image
   (`trailhead-<version>-macos-arm64.dmg`) holding `Trailhead.app` next to an Applications link, built from the same
-  PyInstaller spec by `scripts/build-macos.sh` and smoke-tested on a GitHub `macos-15` runner by the tag workflow,
+  PyInstaller spec by `scripts/build-macos.sh` and smoke-tested on a GitHub Apple silicon runner by the tag workflow,
   so one tag publishes all three platforms. Eric tests builds on his own Apple silicon Mac.
   - Apple silicon only (Eric, 2026-12-07): every Mac sold since 2021, and the scientific wheels are per
     architecture, so Intel would need a second build on runners GitHub is retiring.
@@ -653,3 +653,9 @@ Choices made where PLAN.md / DESIGN_SYSTEM.md were silent or ambiguous.
 - **Wider Account column in Cash (2026-12-08, user request).** At 180 px, names like "Personal Brokerage Cash" were
   cut off once the tree's expander took its share. The default is now 240 px, and restoring a saved layout widens
   the column to at least that, so existing layouts pick it up; it can still be dragged wider.
+- **The Mac build runs on `macos-14` (2026-12-09).** The `macos-15` job was never given a runner for v0.1.3 or
+  PR #20 ("not acquired by Runner … capacity constraints"), four cancellations in a row, so the release still had
+  no disk image. Eric chose the `macos-14` image, also Apple silicon and free for public repos, hoping for more
+  capacity. Building on macOS 14 suits the app's minimum (macOS 14, set by PySide6 6.12), since PyInstaller apps run
+  on the macOS they were built on and later. Larger paid runners or a self-hosted runner on Eric's Mac remain the
+  fallbacks.
