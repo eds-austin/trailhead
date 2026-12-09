@@ -636,3 +636,10 @@ Choices made where PLAN.md / DESIGN_SYSTEM.md were silent or ambiguous.
   - The readout shows `SMA18d` and `SMA18w`, each in its line's colour, and leaves `SMA18w` out until 18 weeks are in.
   - Stock Trading's detail loads 130 more days of bars so the weekly line spans the visible chart; it asks the
     provider for them once per session, since a young stock has none. Long-term already loads two years.
+- **Field labels line up across a dialog (2026-12-08).** Eric spotted that Notes in the holding dialog started to the
+  right of the fields above it. A dialog that stacks several `FieldGrid`s (fields, a summary panel, then Notes) gave
+  each grid its own label width, because a grid shared spare width among all its columns, labels included. Now only
+  the field columns stretch (the second one only once a field reaches it, so a lone field next to a full-width one
+  stays half as wide), and `align_labels()` gives a dialog's grids one label width, the widest label's, hidden ones
+  included so nothing moves when a row appears. Used by the trade, holding, dividend, true-up and Settings dialogs;
+  the sell form gives Shares twice Price's share of the width, since the tranche link sits in its column.

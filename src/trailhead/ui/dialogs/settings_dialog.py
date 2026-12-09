@@ -14,7 +14,7 @@ from ...context import AppContext
 from ..theme import tokens
 from ..widgets.common import button, label
 from ..widgets.number_edit import NumberEdit
-from .base import AppDialog, FieldGrid
+from .base import AppDialog, FieldGrid, align_labels
 
 AUTO_CHOICES = [(0, "Off"), (5, "Every 5 minutes"), (15, "Every 15 minutes"), (30, "Every 30 minutes"),
                 (60, "Every hour")]
@@ -100,6 +100,7 @@ class SettingsDialog(AppDialog):
         self.density.setCurrentIndex(max(0, self.density.findData(s.get("ui.table_density") or "compact")))
         g4.add("density", "Table density", self.density, span=2)
         self.body.addLayout(g4)
+        align_labels(self.grid, self.grid2, self.grid3, self.grid_discord, g4)
 
     def _build_discord(self, s) -> None:
         self.body.addWidget(label("DISCORD", role="caption"))

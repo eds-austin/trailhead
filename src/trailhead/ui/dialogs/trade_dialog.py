@@ -44,7 +44,7 @@ from ..theme import tokens
 from ..widgets.common import label
 from ..widgets.number_edit import NumberEdit
 from ..widgets.segmented import Segmented
-from .base import AppDialog, FieldGrid, inset_panel
+from .base import AppDialog, FieldGrid, align_labels, inset_panel
 from .symbol_picker_dialog import UnknownSymbolMixin
 
 
@@ -216,6 +216,7 @@ class TradeDialog(UnknownSymbolMixin, AppDialog):
         self.sell_price = NumberEdit(4, placeholder="0.00")
         sg.add("sell_shares", "Shares", self.sell_shares, 0, extra=self.use_tranche)
         sg.add("sell_price", "Price", self.sell_price, 1)
+        sg.setColumnStretch(1, 2)  # Shares shares its column with the tranche link
         sv.addLayout(sg)
         spanel, spv = inset_panel()
         self.realized_line = label("", font_token="num")
@@ -244,6 +245,7 @@ class TradeDialog(UnknownSymbolMixin, AppDialog):
         self.notes.setPlaceholderText("Optional")
         ng.add("notes", "Notes", self.notes, span=2)
         self.body.addLayout(ng)
+        align_labels(grid, bg, sg, ng)
 
         # signals
         self.side.changed.connect(lambda _k: self._update_all())

@@ -103,7 +103,11 @@ class FieldGrid(QGridLayout):
         super().__init__()
         self.setHorizontalSpacing(tokens.SPACE[3])
         self.setVerticalSpacing(2)
+        # Only the field columns take spare width (the second one once a field reaches it), so a label column
+        # is as wide as its widest label, and align_labels() can line up grids stacked in one dialog.
+        self.setColumnStretch(1, 1)
         self._errors: dict[str, tuple[QWidget, QLabel]] = {}
+        self._labels: list[QLabel] = []  # first-column labels
         self._row = 0
 
     def add(self, key: str, label: str, field: QWidget, col: int = 0, extra: QWidget | None = None,
@@ -114,6 +118,10 @@ class FieldGrid(QGridLayout):
         c = col * 2
         r = self._row * 2
         self.addWidget(lb, r, c)
+        if col == 0:
+            self._labels.append(lb)
+        if col == 1 or span == 2:
+            self.setColumnStretch(3, 1)  # a single field beside a full-width one stays half as wide
         if extra is not None:
             box = QWidget()
             h = QHBoxLayout(box)
@@ -143,6 +151,21 @@ class FieldGrid(QGridLayout):
     def clear_errors(self) -> None:
         for k in self._errors:
             self.set_error(k, None)
+
+
+def align_labels(*grids: FieldGrid) -> None:
+    """Give grids stacked in one dialog the same first-column width, so their fields start in line.
+
+    Call it once the grids are in the dialog, so the labels are styled; hidden labels count too, so the
+    fields don't move when one appears.
+    """
+    width = 0
+    for g in grids:
+        for lb in g._labels:
+            lb.ensurePolished()
+            width = max(width, lb.sizeHint().width())
+    for g in grids:
+        g.setColumnMinimumWidth(0, width)
 
 
 def confirm(parent: QWidget, title: str, text: str, ok_text: str = "Delete", danger: bool = True) -> bool:
