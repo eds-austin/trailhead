@@ -17,7 +17,7 @@ from .. import format as fmt
 from ..widgets.common import button, label
 from ..widgets.number_edit import NumberEdit
 from ..widgets.segmented import Segmented
-from .base import AppDialog, FieldGrid, inset_panel
+from .base import AppDialog, FieldGrid, align_labels, inset_panel
 
 
 def _qdate(d: date) -> QDate:
@@ -360,6 +360,7 @@ class TrueUpDialog(AppDialog):
         self.note.setPlaceholderText("Optional, e.g. statement Nov 30")
         g2.add("note", "Note", self.note, 0, span=2)
         self.body.addLayout(g2)
+        align_labels(g, g2)
         self._book_touched = False
         self.book.changed.connect(lambda _v: setattr(self, "_book_touched", True))
         self.date.dateChanged.connect(lambda _d: self._update())
