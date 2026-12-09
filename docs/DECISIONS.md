@@ -621,6 +621,10 @@ Choices made where PLAN.md / DESIGN_SYSTEM.md were silent or ambiguous.
   - Settings, About and Quit carry explicit menu roles, so macOS puts them in the application menu; every other
     action has no role, so Qt doesn't move anything else by guessing from its text.
   - The app asks for a dark colour scheme on macOS, so the native title bar stays dark when the Mac is in light mode.
+  - First released in 0.1.3 (Eric, 2026-12-08), after his test of a CI build on his Mac: Gatekeeper's first-open
+    flow matched the manual, menus and drawing looked right, and a stop alert's notification arrived with the ad-hoc
+    signature. The ⌘ shortcuts and updating over an existing install weren't tested yet; problems found later go into
+    the next release.
 - **18-week SMA on the detail chart (2026-12-08).** Eric asked for an 18-week SMA beside the 18-day one, designed
   with him on 2026-12-07. A week's close is its last bar's close, and every day of the week is drawn at that week's
   own 18-week SMA, as TradingView does, so the line is a step and the current week's step moves with each new close
