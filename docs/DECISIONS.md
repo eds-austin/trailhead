@@ -653,3 +653,7 @@ Choices made where PLAN.md / DESIGN_SYSTEM.md were silent or ambiguous.
 - **Wider Account column in Cash (2026-12-08, user request).** At 180 px, names like "Personal Brokerage Cash" were
   cut off once the tree's expander took its share. The default is now 240 px, and restoring a saved layout widens
   the column to at least that, so existing layouts pick it up; it can still be dragged wider.
+- **Agent skills come from the plugin (2026-12-20, user request).** Matt Pocock's skills are enabled for this repo
+  as the Claude Code plugin `mattpocock-skills@claude-plugins-official`, in `.claude/settings.json`, rather than
+  copied into the repo with `npx skills`. The plugin updates itself and travels with the repo to the Windows laptop
+  and the Mac; `docs/agents/` keeps the repo's own settings for it.
