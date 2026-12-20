@@ -80,6 +80,16 @@
   </supports>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.1.4" date="2026-12-20">
+      <description>
+        <p>A fuller demo to try, and tidier dialogs.</p>
+        <ul>
+          <li>The demo's Swing trades portfolio holds 13 open positions across all its strategies and time frames, some winning, some flat and one near its stop, with a $125,000 max amount</li>
+          <li>Field labels line up across each dialog's sections, in the trade, holding, cash account, dividend and settings dialogs</li>
+          <li>The Cash Account column is wider, so account names aren't cut off</li>
+        </ul>
+      </description>
+    </release>
     <release version="0.1.3" date="2026-12-08">
       <description>
         <p>Trailhead now runs on Macs.</p>
