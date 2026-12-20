@@ -233,7 +233,9 @@ def positions_table(s: Session) -> None:
     tab.view.expand(nv)
     settle()
     last = idx = tab.view.indexAt(QPoint(1, 1))
-    while idx.isValid():  # the last visible row, unfolded children included
+    bottom = tab.view.viewport().height()
+    # the last row shown in full, unfolded children included (more rows scroll on below)
+    while idx.isValid() and tab.view.visualRect(idx).bottom() <= bottom:
         last, idx = idx, tab.view.indexBelow(idx)
     save(grab(tab.splitter.widget(0), rows_crop(tab, tab.view.visualRect(last).bottom())), "positions-table")
 

@@ -2,6 +2,7 @@ import re
 import sqlite3
 import time
 from datetime import date, timedelta
+from decimal import Decimal as D
 
 import pytest
 
@@ -113,3 +114,21 @@ def test_it_will_not_write_over_a_database(tmp_path):
 ])
 def test_add_months(d, n, expected):
     assert add_months(d, n) == expected
+
+
+def test_the_swing_book_has_a_dozen_or_so_open_positions_worth_about_100k(built):
+    from trailhead.portfolio_types.stock_trading.service import load_snapshot
+
+    r = _open(built[SAMPLE_TODAY])
+    try:
+        sw = next(p for p in r.portfolios.list() if p.name == SWING)
+        snap = load_snapshot(r, sw, SAMPLE_TODAY)
+        open_ = snap.open_positions
+        assert 12 <= len(open_) <= 15
+        assert 1 <= sum(p.is_short for p in open_) <= 2
+        assert 90_000 <= snap.value <= 110_000
+        assert snap.deployed <= sw.max_amount * D("0.9")  # under the 90% where the Deployed bar turns amber
+        lots = [lv.lot for p in open_ for lv in p.open_views]
+        assert len({lot.strategy for lot in lots}) >= 3 and len({lot.timeframe for lot in lots}) >= 3
+    finally:
+        r.conn.close()
