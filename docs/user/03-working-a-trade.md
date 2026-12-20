@@ -50,7 +50,7 @@ An add-on is a new lot with its own entry, initial stop, R and ladder; the origi
 Each row is a position. Use the filter above the table to show **Open**, **Closed** or **All** positions, and the
 search box (Ctrl+F) to narrow it to a symbol.
 
-![The positions table with five open positions; NVDA is unfolded to show its buy, two sells and a stop change](images/positions-table.png "Three rows have an amber bar and an action due. NVDA is unfolded. Some columns are hidden here with Columns, so the table fits the page.")
+![The positions table with 13 open positions, the first nine showing; NVDA is unfolded to show its buy, two sells and a stop change](images/positions-table.png "Four rows have an amber bar and an action due. NVDA is unfolded. Some columns are hidden here with Columns, so the table fits the page.")
 
 The columns that matter most while a trade is open:
 
