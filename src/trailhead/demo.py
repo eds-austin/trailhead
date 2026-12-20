@@ -92,9 +92,9 @@ class _Calendar:
 
 
 class _Builder:
-    def __init__(self, r: Repos, cal: _Calendar):
+    def __init__(self, r: Repos, cal: _Calendar, seed: int = SEED):
         self.r, self.cal = r, cal
-        self.rng = random.Random(SEED)
+        self.rng = random.Random(seed)
 
     def path(self, anchors: list[tuple[date, float]], noise: float = 0.012) -> dict[date, float]:
         """Daily closes through anchor points (linear between them) plus a mean-reverting random swing that fades to
@@ -274,6 +274,43 @@ def build_demo(out: Path, today: date | None = None) -> None:
         b = buy(sym, bd, n, bpx, bstop, strat, tf, plan)
         for sd, q, spx, *stop_out in sales:
             sell(b, sd, q, spx, bool(stop_out))
+
+    # more open positions, so the book looks like a working one: about a dozen, worth about $100,000 together, in
+    # every strategy and time frame, some winning, some flat, one near its stop. Their prices come from a generator
+    # of their own, so adding them didn't change the prices above (or the manual's screenshots of them).
+    more = _Builder(r, cal, seed=SEED + 1).market
+    held = [  # symbol, name, sector, strategy, time frame, plan, (buy date, price, stop, shares), sales,
+        #       stop changes, price anchors after the last trade, last price's move from the close
+        ("GOOGL", "Alphabet Inc.", "Communication Services", "Pullback", "Monthly/Weekly", "1-3-6",
+         (d(2026, 5, 18), 165, 150, 60), [(d(2026, 6, 29), 15, 180.50), (d(2026, 8, 26), 15, 210.50)],
+         [(d(2026, 6, 29), 165), (d(2026, 8, 26), 180)], [(d(2026, 10, 14), 226), (TODAY, 245)], 0.006),
+        ("CAT", "Caterpillar Inc.", "Industrials", "Breakout", "Monthly/Weekly", "1-3-6",
+         (d(2026, 7, 13), 380, 355, 32), [(d(2026, 8, 12), 8, 405.50)],
+         [(d(2026, 8, 12), 380)], [(d(2026, 10, 7), 436), (TODAY, 449)], 0.004),
+        ("PG", "The Procter & Gamble Company", "Consumer Defensive", "Reversion", "Monthly/Weekly", "1-3-6",
+         (d(2026, 8, 3), 148, 140, 45), [(d(2026, 9, 9), 11, 156.20)],
+         [(d(2026, 9, 9), 148)], [(TODAY, 163)], 0.003),
+        ("V", "Visa Inc.", "Financial Services", "Pullback", "Weekly/Daily", "1-3-6",
+         (d(2026, 9, 14), 300, 285, 30), [(d(2026, 10, 7), 8, 315.50)],
+         [(d(2026, 10, 7), 300)], [(TODAY, 338)], 0.005),
+        ("AVGO", "Broadcom Inc.", "Technology", "Breakout", "Weekly/Daily", "1-3-6",
+         (d(2026, 10, 19), 300, 282, 20), [(d(2026, 11, 4), 5, 318.50)],
+         [], [(TODAY, 322)], 0.008),
+        ("UNH", "UnitedHealth Group Incorporated", "Healthcare", "Reversion", "Weekly/Daily", "1-3-6",
+         (d(2026, 10, 26), 310, 292, 20), [], [], [(d(2026, 11, 9), 318), (TODAY, 296)], -0.004),
+        ("HD", "The Home Depot, Inc.", "Consumer Cyclical", "Pullback", "Daily/Hourly", "1-2-3",
+         (d(2026, 11, 11), 395, 384, 12), [], [], [(TODAY, 391)], 0.006),
+        ("XOM", "Exxon Mobil Corporation", "Energy", "Breakout", "Daily/Hourly", "1-2-3",
+         (d(2026, 11, 23), 118, 114.50, 40), [], [], [(TODAY, 119.2)], 0.006),
+    ]
+    for sym, name, sector, strat, tf, plan, (bd, bpx, bstop, n), sales, stops, after, last_pct in held:
+        anchors = [(START, bpx * 0.92), (bd, bpx), *[(sd, spx) for sd, _q, spx in sales], *after]
+        m[sym] = more(sym, name, sector, sorted(anchors), last_pct)
+        b = buy(sym, bd, n, bpx, bstop, strat, tf, plan)
+        for sd, q, spx in sales:
+            sell(b, sd, q, spx)
+        for sd, stop in stops:
+            r.stops.add(StopChange(None, b.id, sd, D(str(stop)), StopReason.LADDER_CONFIRMED))
 
     # ---------------------------------------------------------------- Long-term
     lt = r.portfolios.create(Portfolio(None, LONG_TERM, D(0), type="long_term"))
