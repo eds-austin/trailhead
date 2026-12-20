@@ -657,3 +657,12 @@ Choices made where PLAN.md / DESIGN_SYSTEM.md were silent or ambiguous.
   as the Claude Code plugin `mattpocock-skills@claude-plugins-official`, in `.claude/settings.json`, rather than
   copied into the repo with `npx skills`. The plugin updates itself and travels with the repo to the Windows laptop
   and the Mac; `docs/agents/` keeps the repo's own settings for it.
+- **A fuller demo book, on a $125,000 max (2026-12-20, user request).** The demo's Swing trades had 5 open
+  positions worth about $44,000. It now has 13 worth about $95,000, across all three strategies, three time frames
+  and both exit plans: long-held winners with sales taken, flat new entries, and one below its entry. INTC stays
+  the only open short, because a second short lowers the value and adds to Deployed. The new positions get their
+  own seeded price generator, so the existing prices and the screenshots built on them don't change. At a value
+  near $100,000, Deployed would have been 98% of a $100,000 max: the card turns amber above 90%, and the manual's
+  buy dialog warned "Deployed would be > max" and offered **Save anyway**. Eric chose to raise the demo's max to
+  $125,000, which puts Deployed at 79% and the risk per trade at $1,250. Chapter 1's $100,000 example and the New
+  portfolio dialog shot are separate and stay at $100,000.

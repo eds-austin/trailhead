@@ -2,6 +2,7 @@ import re
 import sqlite3
 import time
 from datetime import date, timedelta
+from decimal import Decimal as D
 
 import pytest
 
@@ -126,7 +127,7 @@ def test_the_swing_book_has_a_dozen_or_so_open_positions_worth_about_100k(built)
         assert 12 <= len(open_) <= 15
         assert 1 <= sum(p.is_short for p in open_) <= 2
         assert 90_000 <= snap.value <= 110_000
-        assert snap.deployed <= sw.max_amount  # never over the max
+        assert snap.deployed <= sw.max_amount * D("0.9")  # under the 90% where the Deployed bar turns amber
         lots = [lv.lot for p in open_ for lv in p.open_views]
         assert len({lot.strategy for lot in lots}) >= 3 and len({lot.timeframe for lot in lots}) >= 3
     finally:

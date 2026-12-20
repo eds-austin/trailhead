@@ -182,7 +182,7 @@ def build_demo(out: Path, today: date | None = None) -> None:
                                      "ok": True, "source": "yfinance", "errors": [], "quotes": 12})
 
     # ---------------------------------------------------------------- Swing (Stock Trading)
-    sw = r.portfolios.create(Portfolio(None, SWING, D(100000), D("0.01")))
+    sw = r.portfolios.create(Portfolio(None, SWING, D(125000), D("0.01")))
     m = {}
     m["NVDA"] = market("NVDA", "NVIDIA Corporation", "Technology",
                        [(START, 140), (d(2026, 6, 15), 120), (d(2026, 7, 10), 128.4), (d(2026, 9, 14), 145),
