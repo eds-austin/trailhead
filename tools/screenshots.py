@@ -626,9 +626,10 @@ def store_dashboard(s: Session) -> None:
 @shot("store-performance")
 def store_performance(s: Session) -> None:
     tab = store_window(s, sample_data.SWING)
+    s.win.sidebar.set_collapsed(True)  # room for the P/L and Avg days columns
     tab.view_mode.set_value("performance")
     tab.group_by.set_value("strategy")
-    settle()
+    settle(12)
     save(grab(s.win), "store-performance", STORE)
 
 
