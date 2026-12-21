@@ -216,7 +216,7 @@ Global setup comes from tokens: `pg.setConfigOptions(antialias=True, background=
 ---
 
 ## 7. Iconography & motion
-- **Icons:** a single outline set (Lucide or Tabler SVGs, MIT licensed, bundled), 16px in tables and 18px in the header and sidebar, stroke 1.75. They are tinted at runtime with the token color.
+- **Icons:** a single outline set (Lucide SVGs, ISC licensed, bundled), 16px in tables and 18px in the header and sidebar, stroke 1.75. They are tinted at runtime with the token color.
 - **Motion:** minimal. Hover and press transitions are instant (Qt Widgets). Toasts fade over 150ms. The loading skeleton shimmers over 1.2s. Nothing animates numbers.
 
 ---
