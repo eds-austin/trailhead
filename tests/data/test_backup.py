@@ -7,6 +7,7 @@ import pytest
 from trailhead.core.models import (
     CashEvent,
     CashKind,
+    Direction,
     Instrument,
     Portfolio,
     Side,
@@ -223,3 +224,34 @@ def test_json_roundtrip_cash_accounts(tmp_path):
     inc = next(t for t in tx[fund.id] if t.kind == CashTxnKind.TRANSFER)
     assert out.transfer_id == inc.id and inc.transfer_id == out.id
     assert tx[ally.id][1].period_end == date(2026, 1, 15) and tx[ally.id][4].true_up_balance == D("891.10")
+
+
+def test_json_roundtrip_shorts(tmp_path):
+    """ABC was traded long, closed, then sold short: the short and its cover come back as a short."""
+    repos = Repos.open(connect(tmp_path / "a.db"))
+    p = repos.portfolios.create(Portfolio(None, "Swing", D(100000), D("0.01")))
+    long = repos.trades.add(Trade(None, p.id, "ABC", Side.BUY, date(2026, 9, 1), D(10), D(100), initial_stop=D(90)))
+    repos.trades.add(Trade(None, p.id, "ABC", Side.SELL, date(2026, 9, 10), D(10), D(120), lot_id=long.id))
+    short = repos.trades.add(Trade(None, p.id, "ABC", Side.BUY, date(2026, 10, 1), D(20), D(118),
+                                   initial_stop=D(125), direction=Direction.SHORT))
+    repos.trades.add(Trade(None, p.id, "ABC", Side.SELL, date(2026, 10, 8), D(5), D(104), lot_id=short.id,
+                           direction=Direction.SHORT))
+    repos.stops.add(StopChange(None, short.id, date(2026, 10, 9), D(118), StopReason.MANUAL))
+    data = json.loads(json.dumps(export_json(repos, p.id)))
+    other = Repos.open(connect(tmp_path / "b.db"))
+    q = import_json(other, data)
+    got = sorted((t.trade_date, t.side, t.direction, t.shares, t.initial_stop) for t in other.trades.list(q.id))
+    assert got == [(date(2026, 9, 1), Side.BUY, Direction.LONG, D(10), D(90)),
+                   (date(2026, 9, 10), Side.SELL, Direction.LONG, D(10), None),
+                   (date(2026, 10, 1), Side.BUY, Direction.SHORT, D(20), D(125)),
+                   (date(2026, 10, 8), Side.SELL, Direction.SHORT, D(5), None)]
+    assert [s.stop for s in other.stops.list_for_portfolio(q.id)] == [D(118)]
+
+
+def test_json_without_direction_imports_as_long(tmp_path):
+    repos = Repos.open(connect(tmp_path / "a.db"))
+    data = export_json(repos, _fill(repos).id)
+    for t in data["trades"]:
+        t.pop("direction", None)  # exports made before short selling
+    q = import_json(repos, data)
+    assert {t.direction for t in repos.trades.list(q.id)} == {Direction.LONG}

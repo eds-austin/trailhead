@@ -671,3 +671,8 @@ Choices made where PLAN.md / DESIGN_SYSTEM.md were silent or ambiguous.
   chart fetches now start from the last stored bar. To correct bars already stored, each symbol's whole stored
   history is fetched again once, at the first refresh (`market.bars_repaired` lists the symbols done). That includes
   symbols closed long ago, because the P/L curve still uses their closes, so the first refresh takes longer.
+- **JSON keeps shorts (2026-12-23).** The export left out a trade's direction, so a portfolio with shorts couldn't be
+  imported. It is now exported, and a file without it (made before short selling) imports as long. Import goes lot by
+  lot, each BUY followed by its SELLs, instead of all BUYs first: a symbol closed long and later shorted would
+  otherwise look held both ways. The format version stays 1: an older app refuses a file with shorts anyway, because
+  a short's stop is above its price, and still reads every other file.
