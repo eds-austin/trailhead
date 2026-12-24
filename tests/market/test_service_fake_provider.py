@@ -194,3 +194,57 @@ def test_fetch_quote_for_one_symbol(repos, qtbot, tmp_path):
     off.fetch_quote("DD", got.append)
     qtbot.waitUntil(lambda: bool(got), timeout=10000)
     assert isinstance(got[0], ProviderError)
+
+
+class PricedProvider(FakeProvider):
+    """Every bar closes at `close`: 100 while the market is open, 110 once the day is over."""
+
+    close = D(100)
+
+    def history(self, symbol, start, end):
+        return [Bar(b.date, D(100), D(115), D(95), self.close, 1000) for b in super().history(symbol, start, end)]
+
+
+def _closes(repos, symbol="NVDA"):
+    return {b.date: b.close for b in repos.market.bars(symbol)}
+
+
+def test_next_refresh_corrects_a_bar_stored_before_the_close(repos):
+    fp = PricedProvider()
+    thursday = date(2026, 11, 19)
+    run_refresh(repos, fp, {"NVDA": date(2026, 10, 2)}, thursday)
+    assert _closes(repos)[thursday] == D(100)
+    fp.close = D(110)
+    run_refresh(repos, fp, {"NVDA": date(2026, 10, 2)}, TODAY)
+    assert _closes(repos)[thursday] == D(110)
+
+
+def test_fetch_history_corrects_the_last_stored_bar(repos, qtbot, tmp_path):
+    thursday = date(2026, 11, 19)
+    repos.market.upsert_bars("NVDA", [Bar(thursday, D(100), D(101), D(99), D(100), 10)])
+    fp = PricedProvider()
+    fp.close = D(110)
+    svc = MarketService(tmp_path / "m.db", lambda: fp, today_fn=lambda: TODAY)
+    got = []
+    svc.fetch_history("NVDA", thursday, got.append)
+    qtbot.waitUntil(lambda: bool(got), timeout=5000)
+    assert _closes(repos)[thursday] == D(110)
+
+
+def test_first_refresh_repairs_bars_already_stored(repos):
+    """Databases from before the fix hold mid-day closes: each symbol's stored history is fetched again, once."""
+    monday, friday = date(2026, 11, 9), date(2026, 11, 13)
+    for s in ("NVDA", "OLD"):  # OLD is closed long ago, so a refresh doesn't otherwise fetch it
+        repos.market.upsert_bars(s, [Bar(d, D(100), D(101), D(99), D(100), 10) for d in (monday, friday)])
+    fp = PricedProvider(offline=True)
+    fp.close = D(110)
+    targets = {"NVDA": date(2026, 10, 2)}
+    run_refresh(repos, fp, targets, TODAY)
+    assert _closes(repos)[monday] == D(100)  # offline: nothing repaired, tried again next time
+    fp.offline = False
+    res = run_refresh(repos, fp, targets, TODAY)
+    assert not res.errors
+    assert _closes(repos)[monday] == D(110) and _closes(repos, "OLD")[monday] == D(110)
+    fp.calls.clear()
+    run_refresh(repos, fp, targets, TODAY)
+    assert [c for c in fp.calls if c[0] == "history"] == [("history", "NVDA", TODAY, TODAY)]

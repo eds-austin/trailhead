@@ -666,3 +666,21 @@ Choices made where PLAN.md / DESIGN_SYSTEM.md were silent or ambiguous.
   buy dialog warned "Deployed would be > max" and offered **Save anyway**. Eric chose to raise the demo's max to
   $125,000, which puts Deployed at 79% and the risk per trade at $1,250. Chapter 1's $100,000 example and the New
   portfolio dialog shot are separate and stay at $100,000.
+- **The last stored bar is always fetched again (2026-12-23).** A refresh started from the day after the last stored
+  bar, so a day whose last refresh came before the close kept a mid-day price as its close for good. Refreshes and
+  chart fetches now start from the last stored bar. To correct bars already stored, each symbol's whole stored
+  history is fetched again once, at the first refresh (`market.bars_repaired` lists the symbols done). That includes
+  symbols closed long ago, because the P/L curve still uses their closes, so the first refresh takes longer.
+- **JSON keeps shorts (2026-12-23).** The export left out a trade's direction, so a portfolio with shorts couldn't be
+  imported. It is now exported, and a file without it (made before short selling) imports as long. Import goes lot by
+  lot, each BUY followed by its SELLs, instead of all BUYs first: a symbol closed long and later shorted would
+  otherwise look held both ways. The format version stays 1: an older app refuses a file with shorts anyway, because
+  a short's stop is above its price, and still reads every other file.
+- **Discord alerts wait in an outbox until sent (2026-12-23).** An alert was logged as announced before it was posted,
+  so one found while Discord was unreachable never got there. The alerts meant for Discord now also go in
+  `discord_outbox` (migration 011) and leave it once Discord has accepted them; every later check, in the app or by
+  `--check-alerts`, sends what is still waiting. The outbox keeps the finished embed, so a late message shows the
+  alert as it was, with its own time. A sender claims rows before posting, so the app and a timer running together
+  don't both send one; a claim runs out after 5 minutes in case the sender was closed. If it closes just after
+  posting, that alert can arrive twice, which is better than not at all. Alerts older than 7 days are dropped. The
+  app shows the "not sent" toast when a new alert fails, not at every retry.

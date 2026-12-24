@@ -16,6 +16,7 @@ from collections.abc import Callable, Iterable, Sequence
 from datetime import UTC, datetime
 
 from .. import __version__
+from ..data.repo import Repos
 from ..ui.theme import tokens
 from .engine import Alert
 
@@ -46,19 +47,43 @@ def selected(alerts: Iterable[Alert], categories: Iterable[str]) -> list[Alert]:
     return [a for a in alerts if a.category in cats]
 
 
-def payloads(alerts: Sequence[Alert], portfolio_names: dict[int, str], now: datetime | None = None) -> list[dict]:
-    """One webhook body per 10 alerts: an embed per alert, coloured by category, portfolio in the footer."""
+def to_embeds(alerts: Sequence[Alert], portfolio_names: dict[int, str], now: datetime | None = None) -> list[dict]:
+    """An embed per alert, coloured by category, portfolio in the footer."""
     stamp = (now or datetime.now(UTC)).isoformat()
     colors = _colors()
-    embeds = [{
+    return [{
         "title": a.title,
         "description": a.message,
         "color": colors.get(a.category, colors["TARGET_STOP"]),
         "footer": {"text": portfolio_names.get(a.portfolio_id, "")},
         "timestamp": stamp,
     } for a in alerts]
-    return [{"username": USERNAME, "embeds": embeds[i:i + MAX_EMBEDS], "allowed_mentions": {"parse": []}}
-            for i in range(0, len(embeds), MAX_EMBEDS)]
+
+
+def body(embeds: list[dict]) -> dict:
+    return {"username": USERNAME, "embeds": embeds, "allowed_mentions": {"parse": []}}
+
+
+def payloads(alerts: Sequence[Alert], portfolio_names: dict[int, str], now: datetime | None = None) -> list[dict]:
+    """One webhook body per 10 alerts."""
+    embeds = to_embeds(alerts, portfolio_names, now)
+    return [body(embeds[i:i + MAX_EMBEDS]) for i in range(0, len(embeds), MAX_EMBEDS)]
+
+
+def queue(repos: Repos, alerts: Sequence[Alert], now: datetime) -> None:
+    """Put the alerts Discord should get in the outbox: the picked categories, when a webhook is set."""
+    picked = selected(alerts, repos.settings.get("alerts.discord.categories") or [])
+    if picked and valid_webhook(repos.settings.get("alerts.discord.webhook") or ""):
+        names = {p.id: p.name for p in repos.portfolios.list()}
+        repos.discord_outbox.add(to_embeds(picked, names, now), now)
+
+
+def claim(repos: Repos, now: datetime) -> list[tuple[list[int], dict]]:
+    """Claim everything waiting, as (outbox ids, webhook body) messages. Report each one back with
+    `repos.discord_outbox.sent(ids)` or `.release(ids)`."""
+    rows = repos.discord_outbox.claim(now)
+    chunks = [rows[i:i + MAX_EMBEDS] for i in range(0, len(rows), MAX_EMBEDS)]
+    return [([i for i, _ in c], body([e for _, e in c])) for c in chunks]
 
 
 def test_payload() -> dict:

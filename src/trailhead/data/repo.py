@@ -6,7 +6,7 @@ import json
 import sqlite3
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, replace
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from decimal import Decimal
 from typing import Any
 
@@ -730,6 +730,11 @@ class MarketRepo(_Repo):
         v = self.conn.execute("SELECT MAX(date) FROM price_history WHERE symbol=?", (symbol,)).fetchone()[0]
         return _date(v)
 
+    def bar_ranges(self) -> dict[str, tuple[date, date]]:
+        """Every symbol with stored bars → its first and last bar's date."""
+        return {r[0]: (_date(r[1]), _date(r[2])) for r in self.conn.execute(  # type: ignore[misc]
+            "SELECT symbol, MIN(date), MAX(date) FROM price_history GROUP BY symbol")}
+
     def bars(self, symbol: str, start: date | None = None, end: date | None = None) -> list[Bar]:
         sql = "SELECT * FROM price_history WHERE symbol=?"
         args: list[Any] = [symbol]
@@ -922,6 +927,38 @@ class AlertRepo(_Repo):
             "SELECT COUNT(*) FROM alerts_log WHERE acknowledged=0 AND portfolio_id=?", (portfolio_id,)).fetchone()[0]
 
 
+# ---------------------------------------------------------------- Discord outbox
+class DiscordOutboxRepo(_Repo):
+    """Alerts waiting to reach Discord (as embeds). Claim → send → `sent` or `release`; the app and the headless
+    check share the queue, and a row claimed by one is left alone by the other. Times are UTC."""
+
+    KEEP = timedelta(days=7)  # an alert older than this is no news any more
+    CLAIM_FOR = timedelta(minutes=5)  # a sender that never reported back (it was closed) loses its claim
+
+    def add(self, embeds: Iterable[dict[str, Any]], now_utc: datetime) -> None:
+        with self.conn:
+            self.conn.executemany("INSERT INTO discord_outbox (embed, queued_at) VALUES (?,?)",
+                                  [(json.dumps(e), now_utc) for e in embeds])
+
+    def claim(self, now_utc: datetime) -> list[tuple[int, dict[str, Any]]]:
+        """Take every waiting alert, oldest first, dropping the ones too old to send."""
+        with self.conn:
+            self.conn.execute("DELETE FROM discord_outbox WHERE queued_at<?", (now_utc - self.KEEP,))
+            rows = self.conn.execute(
+                "UPDATE discord_outbox SET claimed_at=? WHERE claimed_at IS NULL OR claimed_at<?"
+                " RETURNING id, embed", (now_utc, now_utc - self.CLAIM_FOR)).fetchall()
+        return sorted(((r["id"], json.loads(r["embed"])) for r in rows), key=lambda r: r[0])
+
+    def sent(self, ids: Iterable[int]) -> None:
+        with self.conn:
+            self.conn.executemany("DELETE FROM discord_outbox WHERE id=?", [(i,) for i in ids])
+
+    def release(self, ids: Iterable[int]) -> None:
+        """Not sent: the next check tries again."""
+        with self.conn:
+            self.conn.executemany("UPDATE discord_outbox SET claimed_at=NULL WHERE id=?", [(i,) for i in ids])
+
+
 # ---------------------------------------------------------------- dividend reviews
 class DividendReviewRepo(_Repo):
     def dismiss(self, portfolio_id: int, symbol: str, ex_date: date) -> None:
@@ -998,9 +1035,10 @@ class Repos:
     splits: SplitRepo
     spinoffs: SpinoffRepo
     cash_accounts: CashAccountRepo
+    discord_outbox: DiscordOutboxRepo
 
     @classmethod
     def open(cls, conn: sqlite3.Connection) -> Repos:
         return cls(conn, PortfolioRepo(conn), TradeRepo(conn), StopRepo(conn), CashRepo(conn), MarketRepo(conn),
                    AlertRepo(conn), SettingsRepo(conn), DividendReviewRepo(conn), SplitRepo(conn),
-                   SpinoffRepo(conn), CashAccountRepo(conn))
+                   SpinoffRepo(conn), CashAccountRepo(conn), DiscordOutboxRepo(conn))

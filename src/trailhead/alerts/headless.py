@@ -43,24 +43,27 @@ def refresh_prices(repos: Repos, today: date, out: Callable[[str], None]) -> boo
     return res.ok
 
 
-def send_discord(repos: Repos, alerts: list, out: Callable[[str], None], poster=None) -> bool:
-    from .discord import describe_error, payloads, post, selected, valid_webhook
+def send_discord(repos: Repos, alerts: list, now: datetime, out: Callable[[str], None], poster=None) -> bool:
+    """Send everything waiting in the outbox: this run's `alerts` and any that couldn't be sent before."""
+    from .discord import claim, describe_error, post, selected, valid_webhook
 
     url = repos.settings.get("alerts.discord.webhook") or ""
-    picked = selected(alerts, repos.settings.get("alerts.discord.categories") or [])
-    if not picked:
-        return True
     if not valid_webhook(url):
-        out("Discord: no webhook set in Settings, nothing sent")
+        if selected(alerts, repos.settings.get("alerts.discord.categories") or []):
+            out("Discord: no webhook set in Settings, nothing sent")
         return True
-    names = {p.id: p.name for p in repos.portfolios.list()}
-    try:
-        for body in payloads(picked, names):
+    messages, sent = claim(repos, now), 0
+    for n, (ids, body) in enumerate(messages):
+        try:
             (poster or post)(url, body)
-    except Exception as e:  # network, HTTP: report and fail the run so the timer's log shows it
-        out(f"Discord: not sent ({describe_error(e)})")
-        return False
-    out(f"Discord: sent {len(picked)}")
+        except Exception as e:  # network, HTTP: report and fail the run so the timer's log shows it
+            repos.discord_outbox.release(i for waiting, _ in messages[n:] for i in waiting)
+            out(f"Discord: not sent ({describe_error(e)}); the next check tries again")
+            return False
+        repos.discord_outbox.sent(ids)
+        sent += len(ids)
+    if sent:
+        out(f"Discord: sent {sent}")
     return True
 
 
@@ -82,9 +85,9 @@ def check_alerts(db_path: Path, *, refresh: bool = True, market_hours: bool = Fa
     repos = Repos.open(connect(db_path))
     try:
         ok = refresh_prices(repos, today, out) if refresh else True
-        fresh = collect_new_alerts(repos, today)
+        fresh = collect_new_alerts(repos, today, now)
         out(f"Alerts: {len(fresh)} new" + "".join(f"\n  {a.title}: {a.message}" for a in fresh))
-        if fresh and not send_discord(repos, fresh, out, poster):
+        if not send_discord(repos, fresh, now, out, poster):
             ok = False
         return 0 if ok else 1
     finally:

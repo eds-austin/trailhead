@@ -80,9 +80,9 @@ def test_stop_hit_goes_to_discord_when_selected(ctx, window, qtbot):
 
 def test_discord_failure_toasts(ctx, window):
     before = len(window.toasts.toasts())
-    window.discord_done.emit(None)
+    window.discord_done.emit(None, [], False)
     assert len(window.toasts.toasts()) == before
-    window.discord_done.emit("Discord answered HTTP 500")
+    window.discord_done.emit("Discord answered HTTP 500", [], False)
     t = window.toasts.toasts()[-1]
     assert len(window.toasts.toasts()) == before + 1 and t.severity == "warning"
 
@@ -106,3 +106,31 @@ def test_settings_discord_section(ctx, window, qtbot):
     assert d.submit()
     assert ctx.repos.settings.get("alerts.discord.categories") == ["STOP_HIT", "NEAR_STOP", "TARGET_SELL"]
     assert ctx.repos.settings.get("alerts.discord.webhook") == "https://discord.com/api/webhooks/1/token"
+
+
+def test_stop_hit_discord_missed_is_sent_at_the_next_check(ctx, window, qtbot):
+    sent, tries = [], []
+
+    def down(url, body):
+        tries.append(body)
+        raise OSError("down")
+
+    window.discord.poster = down
+    ctx.repos.settings.set("alerts.discord.webhook", "https://discord.com/api/webhooks/1/token")
+    _setup(ctx, window)
+    ctx.repos.market.upsert_quote(Quote("NVDA", D("113.50"), D(115), datetime(2026, 11, 20, 11), "manual", True))
+    before = len(window.toasts.toasts())
+    with qtbot.waitSignal(window.discord_done, timeout=3000):
+        window.run_alerts()
+    failed = [t for t in window.toasts.toasts()[before:] if t.severity == "warning"]
+    assert len(tries) == 1 and len(failed) == 1
+    with qtbot.waitSignal(window.discord_done, timeout=3000):
+        assert window.run_alerts() == []  # nothing new, but the missed one is tried again
+    assert len(tries) == 2
+    assert len([t for t in window.toasts.toasts()[before:] if t.severity == "warning"]) == 1  # told once
+    window.discord.poster = lambda url, body: sent.append(body)
+    with qtbot.waitSignal(window.discord_done, timeout=3000):
+        window.run_alerts()
+    window.run_alerts()
+    qtbot.wait(200)
+    assert [e["title"] for b in sent for e in b["embeds"]] == ["NVDA — Stop hit — sell 100 sh"]

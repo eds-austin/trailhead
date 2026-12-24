@@ -13,7 +13,7 @@ from typing import Any
 
 import platformdirs
 
-from ..core.models import CashEvent, CashKind, Instrument, Portfolio, Side, StopChange, StopReason, Trade
+from ..core.models import CashEvent, CashKind, Direction, Instrument, Portfolio, Side, StopChange, StopReason, Trade
 from .db import EXPECTED_TABLES, LATEST_VERSION, connect, schema_version, table_names
 from .repo import Repos
 
@@ -22,7 +22,8 @@ JSON_FORMAT = "trailhead/portfolio"
 LEGACY_JSON_FORMATS = ("portfolio-tracker/portfolio",)  # exports made before the rename
 JSON_VERSION = 1
 TRADE_FIELDS = ("id", "symbol", "side", "trade_date", "shares", "price", "initial_stop", "strategy", "timeframe",
-                "lot_id", "notes", "exit_plan", "exit_reason", "asset_type", "target_price", "drip", "spinoff_of")
+                "lot_id", "notes", "exit_plan", "exit_reason", "asset_type", "target_price", "drip", "spinoff_of",
+                "direction")
 
 
 class BackupError(Exception):
@@ -274,8 +275,15 @@ def import_json(repos: Repos, data: dict[str, Any]) -> Portfolio:
                          " VALUES (?,?,?,?,?,?)", (p.id, s["symbol"], s["ex_date"], s["ratio"], s["status"],
                                                   created.isoformat()))
         id_map: dict[int, int] = {}
-        rows = sorted(data.get("trades", []), key=lambda t: (t["side"] != "BUY", t["trade_date"], t["id"]))
-        for t in rows:
+        # lot by lot, each BUY followed by its SELLs: a symbol closed long can then be opened short (or the reverse)
+        trades = data.get("trades", [])
+        opened = {t["id"]: t["trade_date"] for t in trades if t["side"] == "BUY"}
+
+        def lot_order(t: dict[str, Any]) -> tuple:
+            lot_id = t["id"] if t["side"] == "BUY" else t.get("lot_id") or 0
+            return opened.get(lot_id, ""), lot_id, t["side"] != "BUY", t["trade_date"], t["id"]
+
+        for t in sorted(trades, key=lot_order):
             side = Side(t["side"])
             lot = None
             if side == Side.SELL:
@@ -287,7 +295,8 @@ def import_json(repos: Repos, data: dict[str, Any]) -> Portfolio:
                                              t.get("strategy"), t.get("timeframe"), lot, t.get("notes"),
                                              exit_plan=t.get("exit_plan"), exit_reason=t.get("exit_reason"),
                                              asset_type=t.get("asset_type"), target_price=_d(t.get("target_price")),
-                                             drip=bool(t.get("drip")), spinoff_of=t.get("spinoff_of")))
+                                             drip=bool(t.get("drip")), spinoff_of=t.get("spinoff_of"),
+                                             direction=Direction(t.get("direction") or "LONG")))
             id_map[t["id"]] = new.id  # type: ignore[assignment]
         for s in data.get("spinoffs", []):
             conn.execute("INSERT INTO spinoffs (portfolio_id, parent, child, ex_date, cost_pct, price_factor,"
