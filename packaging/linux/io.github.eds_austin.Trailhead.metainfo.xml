@@ -80,6 +80,17 @@
   </supports>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.1.5" date="2026-12-23">
+      <description>
+        <p>Corrected closing prices, and Discord alerts that no longer get lost.</p>
+        <ul>
+          <li>A day whose last price refresh came before the market closed kept that mid-day price as its close; the next refresh now corrects it. The first refresh after updating also corrects the prices already stored, so it takes longer, and suggested sales and stop raises may change</li>
+          <li>An alert that can't reach Discord is sent at a later check, for up to 7 days</li>
+          <li>Portfolios with short positions can be exported and imported as JSON; export them again if you have an older file</li>
+          <li>This version updates your database, and older versions can't open it afterwards. To be able to go back, make a backup with File ▸ Backup now before updating</li>
+        </ul>
+      </description>
+    </release>
     <release version="0.1.4" date="2026-12-20">
       <description>
         <p>A fuller demo to try, and tidier dialogs.</p>
