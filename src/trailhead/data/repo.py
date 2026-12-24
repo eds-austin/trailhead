@@ -730,6 +730,11 @@ class MarketRepo(_Repo):
         v = self.conn.execute("SELECT MAX(date) FROM price_history WHERE symbol=?", (symbol,)).fetchone()[0]
         return _date(v)
 
+    def bar_ranges(self) -> dict[str, tuple[date, date]]:
+        """Every symbol with stored bars → its first and last bar's date."""
+        return {r[0]: (_date(r[1]), _date(r[2])) for r in self.conn.execute(  # type: ignore[misc]
+            "SELECT symbol, MIN(date), MAX(date) FROM price_history GROUP BY symbol")}
+
     def bars(self, symbol: str, start: date | None = None, end: date | None = None) -> list[Bar]:
         sql = "SELECT * FROM price_history WHERE symbol=?"
         args: list[Any] = [symbol]

@@ -666,3 +666,8 @@ Choices made where PLAN.md / DESIGN_SYSTEM.md were silent or ambiguous.
   buy dialog warned "Deployed would be > max" and offered **Save anyway**. Eric chose to raise the demo's max to
   $125,000, which puts Deployed at 79% and the risk per trade at $1,250. Chapter 1's $100,000 example and the New
   portfolio dialog shot are separate and stay at $100,000.
+- **The last stored bar is always fetched again (2026-12-23).** A refresh started from the day after the last stored
+  bar, so a day whose last refresh came before the close kept a mid-day price as its close for good. Refreshes and
+  chart fetches now start from the last stored bar. To correct bars already stored, each symbol's whole stored
+  history is fetched again once, at the first refresh (`market.bars_repaired` lists the symbols done). That includes
+  symbols closed long ago, because the P/L curve still uses their closes, so the first refresh takes longer.

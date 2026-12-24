@@ -75,6 +75,20 @@ def refresh_targets(repos: Repos, portfolio_ids: list[int] | None, today: date) 
     return out
 
 
+def _repair_bars(repos: Repos, provider: MarketDataProvider, ranges: dict[str, tuple[date, date]],
+                 repaired: set[str]) -> None:
+    """Fetch the stored history of symbols no longer refreshed again, once each (the P/L curve still uses it).
+    Until 2026-12-23 a bar stored before the close was never corrected. A symbol that fails is tried next time."""
+    for s, (first, last) in ranges.items():
+        if s in repaired:
+            continue
+        try:
+            repos.market.upsert_bars(s, provider.history(s, first, last))
+            repaired.add(s)
+        except ProviderError as e:
+            log.info("Stored prices of %s not checked: %s", s, e)
+
+
 def run_refresh(repos: Repos, provider: MarketDataProvider, targets: dict[str, date], today: date,
                 force_daily: bool = False) -> RefreshResult:
     """Fetch and store market data. Quotes every time; history incremental; profile/dividends once a day."""
@@ -100,17 +114,21 @@ def run_refresh(repos: Repos, provider: MarketDataProvider, targets: dict[str, d
     instruments = repos.market.get_instruments(symbols)
     div_checked: dict[str, str] = repos.settings.get("market.div_checked", {}) or {}
     split_checked: dict[str, str] = repos.settings.get("market.split_checked", {}) or {}
+    stored = repos.market.bar_ranges()
+    repaired = set(repos.settings.get("market.bars_repaired", []) or [])
     for s in symbols:
-        last = repos.market.last_bar_date(s)
-        start = (last + timedelta(days=1)) if last else min(targets[s], today - timedelta(days=HISTORY_BACK_DAYS))
-        if last and last >= today:
-            start = today  # refresh today's partial bar
-        if start <= today:
-            try:
-                bars = with_retry(provider.history, s, start, today)
-                res.bars += repos.market.upsert_bars(s, bars)
-            except ProviderError as e:
-                res.errors.append(str(e))
+        # the last stored bar is fetched again: it may hold a price from before that day's close
+        start = min(stored[s][1], today) if s in stored else min(targets[s],
+                                                                 today - timedelta(days=HISTORY_BACK_DAYS))
+        if s in stored and s not in repaired:
+            start = min(stored[s][0], start)
+        try:
+            bars = with_retry(provider.history, s, start, today)
+            res.bars += repos.market.upsert_bars(s, bars)
+            if bars:
+                repaired.add(s)
+        except ProviderError as e:
+            res.errors.append(str(e))
         inst = instruments.get(s)
         if force_daily or inst is None or inst.updated_at is None or inst.updated_at.date() < today:
             try:
@@ -138,6 +156,8 @@ def run_refresh(repos: Repos, provider: MarketDataProvider, targets: dict[str, d
                 split_checked[s] = today.isoformat()
             except ProviderError as e:
                 res.errors.append(str(e))
+    _repair_bars(repos, provider, {s: r for s, r in stored.items() if s not in targets}, repaired)
+    repos.settings.set("market.bars_repaired", sorted(repaired))
     repos.settings.set("market.div_checked", div_checked)
     repos.settings.set("market.split_checked", split_checked)
     from ..portfolio_types.cash.service import sync_fund_yields
@@ -404,8 +424,7 @@ class MarketService(QObject):
                                                                      last or today))
                 if last is None or last < today:
                     n += repos.market.upsert_bars(symbol, with_retry(provider.history, symbol,
-                                                                     (last + timedelta(days=1)) if last else start,
-                                                                     today))
+                                                                     last or start, today))
                 return n
             finally:
                 if self.repos_factory == self._open_repos:
