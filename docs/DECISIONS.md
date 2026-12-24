@@ -676,3 +676,11 @@ Choices made where PLAN.md / DESIGN_SYSTEM.md were silent or ambiguous.
   lot, each BUY followed by its SELLs, instead of all BUYs first: a symbol closed long and later shorted would
   otherwise look held both ways. The format version stays 1: an older app refuses a file with shorts anyway, because
   a short's stop is above its price, and still reads every other file.
+- **Discord alerts wait in an outbox until sent (2026-12-23).** An alert was logged as announced before it was posted,
+  so one found while Discord was unreachable never got there. The alerts meant for Discord now also go in
+  `discord_outbox` (migration 011) and leave it once Discord has accepted them; every later check, in the app or by
+  `--check-alerts`, sends what is still waiting. The outbox keeps the finished embed, so a late message shows the
+  alert as it was, with its own time. A sender claims rows before posting, so the app and a timer running together
+  don't both send one; a claim runs out after 5 minutes in case the sender was closed. If it closes just after
+  posting, that alert can arrive twice, which is better than not at all. Alerts older than 7 days are dropped. The
+  app shows the "not sent" toast when a new alert fails, not at every retry.

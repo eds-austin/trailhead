@@ -1,6 +1,6 @@
 """`trailhead --check-alerts`: new alerts go to Discord once, with no window."""
 
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal as D
 
 from trailhead.alerts.headless import check_alerts, in_alert_window
@@ -46,6 +46,48 @@ def test_discord_failure_fails_the_run(tmp_path):
     lines: list[str] = []
     assert check_alerts(_db(tmp_path), refresh=False, today=date(2026, 12, 1), out=lines.append, poster=boom) == 1
     assert any(x.startswith("Discord: not sent") for x in lines)
+
+
+def _check(path, poster, now=None):
+    lines: list[str] = []
+    code = check_alerts(path, refresh=False, today=date(2026, 12, 1), out=lines.append, poster=poster, now=now)
+    return code, lines
+
+
+def _down(url, body):
+    raise OSError("down")
+
+
+def test_alert_discord_missed_is_sent_by_the_next_run(tmp_path):
+    path, sent = _db(tmp_path), []
+    assert _check(path, _down)[0] == 1
+    code, lines = _check(path, lambda url, body: sent.append(body))
+    assert code == 0 and "Discord: sent 1" in lines
+    assert [e["title"].split(" — ")[0] for b in sent for e in b["embeds"]] == ["ABC"]
+    assert sent[0]["embeds"][0]["footer"]["text"] == "Swing"
+    _check(path, lambda url, body: sent.append(body))
+    assert len(sent) == 1  # and only once
+
+
+def test_alert_being_sent_is_not_sent_by_another_run(tmp_path):
+    """The app and the timer can check at the same moment."""
+    path, sent = _db(tmp_path), []
+
+    def poster(url, body):
+        sent.append(body)
+        if len(sent) == 1:
+            _check(path, poster)
+
+    assert _check(path, poster)[0] == 0
+    assert len(sent) == 1
+
+
+def test_missed_alert_is_dropped_after_a_week(tmp_path):
+    path, sent = _db(tmp_path), []
+    start = datetime(2026, 12, 1, 20, 0, tzinfo=UTC)
+    assert _check(path, _down, now=start)[0] == 1
+    assert _check(path, lambda url, body: sent.append(body), now=start + timedelta(days=8))[0] == 0
+    assert sent == []
 
 
 def test_no_webhook_is_not_an_error(tmp_path):

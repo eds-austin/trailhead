@@ -6,6 +6,7 @@ import base64
 import contextlib
 import logging
 from dataclasses import replace
+from datetime import UTC, datetime
 from pathlib import Path
 
 from PySide6.QtCore import QByteArray, QPoint, QTimer, QUrl, Signal
@@ -35,7 +36,7 @@ log = logging.getLogger(__name__)
 
 
 class MainWindow(QMainWindow):
-    discord_done = Signal(object)  # str error or None, emitted from the sender thread
+    discord_done = Signal(object, object, bool)  # str error or None, outbox ids, retry; from the sender thread
     profile_switch_requested = Signal(str)  # profile id; the app opens it in a new window and closes this one
     demo_reset_requested = Signal(str)  # profile id; the app rebuilds the demo, then reopens it
     is_closed = False
@@ -577,7 +578,9 @@ class MainWindow(QMainWindow):
     def run_alerts(self) -> list:
         if self.ctx.alerts is None:
             return []
-        return self.ctx.alerts.run()
+        fresh = self.ctx.alerts.run()
+        self._send_discord(retry=not fresh)
+        return fresh
 
     def update_bell(self) -> None:
         self.header.bell.set_count(self.ctx.repos.alerts.count_unacked())
@@ -593,21 +596,26 @@ class MainWindow(QMainWindow):
         if self.ctx.setting("alerts.desktop"):
             for a in alerts[:5]:
                 self.notifier.notify(a.title, a.message, critical=a.severity == "critical")
-        self._send_discord(alerts)
 
-    def _send_discord(self, alerts: list) -> None:
-        from ..alerts.discord import payloads, selected, valid_webhook
+    def _send_discord(self, retry: bool) -> None:
+        """Send what waits in the outbox: the alerts just found, and any that couldn't be sent before."""
+        from ..alerts.discord import claim, valid_webhook
 
         url = self.ctx.setting("alerts.discord.webhook") or ""
-        picked = selected(alerts, self.ctx.setting("alerts.discord.categories") or [])
-        if not picked or not valid_webhook(url):
+        if not valid_webhook(url):
             return
-        names = {p.id: p.name for p in self.ctx.repos.portfolios.list()}
-        self.discord.send(url, payloads(picked, names), self.discord_done.emit)
+        for ids, body in claim(self.ctx.repos, datetime.now(UTC)):
+            self.discord.send(url, [body], lambda error, ids=ids: self.discord_done.emit(error, ids, retry))
 
-    def _on_discord_done(self, error: str | None) -> None:
-        if error:
-            self.ctx.toast("Discord alert not sent", error, "warning")
+    def _on_discord_done(self, error: str | None, ids: list[int], retry: bool) -> None:
+        if self.is_closed:  # the database may be closed too; the claim runs out and the alerts are sent next time
+            return
+        if error is None:
+            self.ctx.repos.discord_outbox.sent(ids)
+            return
+        self.ctx.repos.discord_outbox.release(ids)
+        if not retry:  # said once, not at every check while Discord is down
+            self.ctx.toast("Discord alert not sent", f"{error}. Trailhead will try again.", "warning")
 
     def toggle_alerts(self) -> None:
         self.alerts_panel.toggle()
