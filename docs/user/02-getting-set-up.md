@@ -7,12 +7,11 @@ portfolio together. If you'd like to look around first, start with the demo.
 ## Install Trailhead
 
 Trailhead runs on Windows 10 and 11 (64-bit), on Macs with Apple silicon (M1 or later, macOS 14 Sonoma or later),
-and on Linux. All three downloads are on the [latest release](https://github.com/eds-austin/trailhead/releases/latest)
-page.
+and on Linux. All three downloads are on the [download page](https://ericstager.com/trailhead/download/).
 
 ### On Windows
 
-1. Download **trailhead-…-setup.exe** from the latest release.
+1. On the download page, click **Download for Windows**.
 2. Open the downloaded file.
 3. Windows says **Windows protected your PC**, because the installer isn't signed yet. Click **More info**, then
    **Run anyway**.
@@ -22,7 +21,7 @@ Trailhead opens when the installer finishes, and it's in the Start menu from the
 
 ### On Linux
 
-1. Download **trailhead-….flatpak** from the latest release.
+1. On the download page, click **Download for Linux**.
 2. Open it in KDE Discover or GNOME Software and click **Install**. Or, in a terminal:
 
    ```bash
@@ -35,7 +34,7 @@ The Flatpak uses the KDE runtime from Flathub, which most distributions already 
 
 ### On a Mac
 
-1. Download **trailhead-…-macos-arm64.dmg** from the latest release.
+1. On the download page, click **Download for Mac**.
 2. Open the downloaded file, and drag **Trailhead** onto **Applications** in the window that appears.
 3. Open Trailhead from Applications or Launchpad. macOS won't open it the first time, because Trailhead isn't
    notarized by Apple yet. Click **Done**.
@@ -50,9 +49,9 @@ Trailhead opens, and from then on it opens like any other app. You can eject the
 > ⌘⌫ as well as Del. Settings and Quit are in the **Trailhead** menu rather than **Edit** and **File**.
 
 > [!NOTE]
-> To update, install the new release the same way, over the old one; on a Mac, choose **Replace** when Finder asks.
-> Your portfolios aren't part of the program, so updating, or uninstalling, leaves them where they are. Chapter 8
-> says where that is.
+> To update, install the new version the same way, over the old one; on a Mac, choose **Replace** when Finder asks.
+> If a version needs anything more, the download page says so. Your portfolios aren't part of the program, so
+> updating, or uninstalling, leaves them where they are. Chapter 8 says where that is.
 
 ## Try the demo
 
