@@ -50,7 +50,7 @@
   </screenshots>
   <url type="homepage">https://ericstager.com/trailhead/</url>
   <url type="help">https://ericstager.com/trailhead/guide/</url>
-  <url type="bugtracker">https://github.com/eds-austin/trailhead/issues</url>
+  <url type="contact">https://ericstager.com/trailhead/</url>
   <url type="vcs-browser">https://github.com/eds-austin/trailhead</url>
   <launchable type="desktop-id">com.ericstager.Trailhead.desktop</launchable>
   <replaces>
