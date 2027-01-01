@@ -83,6 +83,18 @@
   </supports>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.1.6" date="2027-01-01">
+      <description>
+        <p>A new app ID, and bug reports by email. On Linux, this version installs beside the old one, so there are two steps to take.</p>
+        <ul>
+          <li>Linux: close the old Trailhead, then install and open this one. It copies your portfolios and settings from the old version, and leaves the originals where they are</li>
+          <li>Linux: once your portfolios are there, remove the old version with: flatpak uninstall io.github.eds_austin.Trailhead</li>
+          <li>Linux: if you run alert checks on a schedule, change the app ID in that command to com.ericstager.Trailhead</li>
+          <li>Windows and macOS: install this version over the old one, as usual. Your data stays where it is</li>
+          <li>Report a bug now starts an email to bugs@ericstager.com with your version and system filled in, so you don't need a GitHub account</li>
+        </ul>
+      </description>
+    </release>
     <release version="0.1.5" date="2026-12-23">
       <description>
         <p>Corrected closing prices, and Discord alerts that no longer get lost.</p>
