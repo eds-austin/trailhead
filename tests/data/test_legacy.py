@@ -76,3 +76,15 @@ def test_nothing_is_copied_outside_the_new_flatpak(flatpak, monkeypatch, app_id)
     monkeypatch.delenv("FLATPAK_ID") if app_id is None else monkeypatch.setenv("FLATPAK_ID", app_id)
     assert copy_legacy_flatpak_data(new) is None
     assert not new.exists()
+
+
+def test_a_scheduled_alert_check_brings_the_data_over_too(flatpak, monkeypatch):
+    from trailhead.__main__ import main
+    from trailhead.alerts import headless
+
+    _old, new = flatpak
+    monkeypatch.setenv("XDG_DATA_HOME", str(new.parent))
+    checked = []
+    monkeypatch.setattr(headless, "check_alerts", lambda db, **kwargs: checked.append(db) or 0)
+    assert main(["--check-alerts", "--no-refresh"]) == 0
+    assert checked == [new / "portfolio.db"]

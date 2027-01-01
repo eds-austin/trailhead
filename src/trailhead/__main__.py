@@ -32,6 +32,7 @@ def _check_alerts(args: argparse.Namespace) -> int:
 
     from .alerts.headless import check_alerts
     from .data.db import default_data_dir
+    from .data.legacy import copy_legacy_flatpak_data
     from .data.profiles import ProfileError, ProfileStore
 
     logging.basicConfig(level=logging.WARNING, format="%(levelname)s %(name)s: %(message)s")
@@ -42,8 +43,9 @@ def _check_alerts(args: argparse.Namespace) -> int:
     if args.db:
         return run(Path(args.db), lambda line: print(line, flush=True))
     try:
+        copy_legacy_flatpak_data()  # a scheduled check may run before the app is first opened
         store = ProfileStore(default_data_dir())
-    except ProfileError as e:
+    except (ProfileError, OSError) as e:
         print(e, flush=True)
         return 1
     profiles = [p for p in store.list() if not p.demo]  # made-up prices: nothing to alert anyone about
