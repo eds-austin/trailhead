@@ -225,7 +225,7 @@ How you run Trailhead from a command line depends on how you installed it:
 |---|---|
 | The Windows installer | `"%LOCALAPPDATA%\Programs\Trailhead\Trailhead.exe"` (in Command Prompt) |
 | The Mac disk image | `/Applications/Trailhead.app/Contents/MacOS/Trailhead` (in Terminal) |
-| The Linux Flatpak | `flatpak run io.github.eds_austin.Trailhead` |
+| The Linux Flatpak | `flatpak run com.ericstager.Trailhead` |
 | Linux, from the source code | `trailhead` |
 
 The table below writes it as `trailhead`; use the command for your system in its place.
@@ -285,12 +285,12 @@ nothing outside market hours, whatever your time zone.
 
    ```bash
    mkdir -p ~/Library/LaunchAgents
-   cat > ~/Library/LaunchAgents/io.github.eds_austin.Trailhead.alerts.plist <<EOF
+   cat > ~/Library/LaunchAgents/com.ericstager.Trailhead.alerts.plist <<EOF
    <?xml version="1.0" encoding="UTF-8"?>
    <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
    <plist version="1.0">
    <dict>
-     <key>Label</key><string>io.github.eds_austin.Trailhead.alerts</string>
+     <key>Label</key><string>com.ericstager.Trailhead.alerts</string>
      <key>ProgramArguments</key>
      <array>
        <string>/Applications/Trailhead.app/Contents/MacOS/Trailhead</string>
@@ -303,7 +303,7 @@ nothing outside market hours, whatever your time zone.
    </dict>
    </plist>
    EOF
-   launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/io.github.eds_austin.Trailhead.alerts.plist
+   launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.ericstager.Trailhead.alerts.plist
    ```
 
 It runs once straight away, then every 15 minutes, and starts again by itself when you next log in. While the Mac is
@@ -318,8 +318,8 @@ tail ~/Library/Logs/"Trailhead alerts.log"
 To stop it:
 
 ```bash
-launchctl bootout gui/$(id -u)/io.github.eds_austin.Trailhead.alerts
-rm ~/Library/LaunchAgents/io.github.eds_austin.Trailhead.alerts.plist
+launchctl bootout gui/$(id -u)/com.ericstager.Trailhead.alerts
+rm ~/Library/LaunchAgents/com.ericstager.Trailhead.alerts.plist
 ```
 
 ### Check alerts on a schedule (Linux)
@@ -338,7 +338,7 @@ This sets up a systemd timer that runs the check every 15 minutes on weekdays.
 
    [Service]
    Type=oneshot
-   ExecStart=/usr/bin/flatpak run io.github.eds_austin.Trailhead --check-alerts --market-hours
+   ExecStart=/usr/bin/flatpak run com.ericstager.Trailhead --check-alerts --market-hours
    TimeoutStartSec=5min
    EOF
    ```
@@ -386,7 +386,7 @@ Trailhead keeps its files in a data folder, which depends on how you installed i
 |---|---|---|
 | The Windows installer | `%LOCALAPPDATA%\Trailhead\` | `%LOCALAPPDATA%\Programs\Trailhead\` |
 | The Mac disk image | `~/Library/Application Support/Trailhead/` | `/Applications/Trailhead.app` |
-| The Linux Flatpak | `~/.var/app/io.github.eds_austin.Trailhead/data/Trailhead/` | Managed by Flatpak |
+| The Linux Flatpak | `~/.var/app/com.ericstager.Trailhead/data/Trailhead/` | Managed by Flatpak |
 | Linux, from the source code | `~/.local/share/Trailhead/` | Wherever you installed it |
 
 Automatic backups go to **Trailhead Backups** in your Documents folder on every system.
