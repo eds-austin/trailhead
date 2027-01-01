@@ -421,11 +421,12 @@ class MainWindow(QMainWindow):
              "\n".join(f"{key}  {what}" for key, what in rows) + "\nIn the trade dialog: B / S switch BUY / SELL")
 
     def report_bug(self) -> None:
-        """Open the GitHub bug form in the browser, with the version and system filled in."""
+        """Start an email in the person's mail program, with the version and system filled in."""
         from .. import __version__
-        from ..bugreport import bug_report_url
+        from ..bugreport import BUG_EMAIL, bug_report_url
 
-        QDesktopServices.openUrl(QUrl(bug_report_url(__version__)))
+        if not QDesktopServices.openUrl(QUrl(bug_report_url(__version__))):
+            info(self, "Report a bug", f"No email program opened. Write to {BUG_EMAIL}.")
 
     def show_about(self) -> None:
         from .. import __version__

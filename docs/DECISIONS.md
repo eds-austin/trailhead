@@ -691,3 +691,7 @@ Choices made where PLAN.md / DESIGN_SYSTEM.md were silent or ambiguous.
     fails, Trailhead says so and doesn't start, since an empty portfolio would look like lost data.
   - On Windows and macOS the data folders are named after the app, so nothing moves. The installer's own `AppId` GUID
     is unchanged, so upgrades still replace the old version.
+
+- **Bug reports by email (2027-01-01).** Help ▸ Report a bug… starts an email to bugs@ericstager.com with the version
+  and system filled in, in place of the GitHub form. Trailhead is moving off GitHub, and nobody should need an account
+  to report a problem. If no email program opens, Trailhead shows the address.
