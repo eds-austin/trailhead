@@ -684,3 +684,10 @@ Choices made where PLAN.md / DESIGN_SYSTEM.md were silent or ambiguous.
   don't both send one; a claim runs out after 5 minutes in case the sender was closed. If it closes just after
   posting, that alert can arrive twice, which is better than not at all. Alerts older than 7 days are dropped. The
   app shows the "not sent" toast when a new alert fails, not at every retry.
+
+- **App ID `com.ericstager.Trailhead` (2027-01-01).** It replaces `io.github.eds_austin.Trailhead`, so that the app
+  doesn't depend on a GitHub address. Changed early, while almost nobody has Trailhead installed.
+  - Flatpak treats it as a new app. On its first run it copies the old one's data and leaves the original. If the copy
+    fails, Trailhead says so and doesn't start, since an empty portfolio would look like lost data.
+  - On Windows and macOS the data folders are named after the app, so nothing moves. The installer's own `AppId` GUID
+    is unchanged, so upgrades still replace the old version.

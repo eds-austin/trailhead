@@ -8,7 +8,7 @@
 #ifndef AppVersion
   #error Pass the version: iscc /DAppVersion=x.y.z
 #endif
-#define AppId "io.github.eds_austin.Trailhead"
+#define AppId "com.ericstager.Trailhead"
 
 [Setup]
 ; Never change AppId: Windows uses it to recognise upgrades and the uninstaller.

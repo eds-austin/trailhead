@@ -45,7 +45,7 @@ a = Analysis(  # noqa: F821
 )
 pyz = PYZ(a.pure)  # noqa: F821
 icon = str(ROOT / "packaging" / "icons" / "trailhead.ico") if sys.platform == "win32" else None
-APP_ID = "io.github.eds_austin.Trailhead"
+APP_ID = "com.ericstager.Trailhead"
 COPYRIGHT = "Copyright \u00a9 2026 Eric Stager. GPL-3.0-or-later."
 
 

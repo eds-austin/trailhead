@@ -12,7 +12,7 @@ from PySide6.QtWidgets import QApplication
 from .ui import theme
 
 APP_NAME = "Trailhead"
-APP_ID = "io.github.eds_austin.Trailhead"
+APP_ID = "com.ericstager.Trailhead"
 log = logging.getLogger(__name__)
 
 
@@ -186,13 +186,14 @@ def run(args: argparse.Namespace, qt_args: list[str]) -> int:
         return code
 
     from .data.db import default_data_dir
-    from .data.legacy import migrate_legacy_dirs
+    from .data.legacy import copy_legacy_flatpak_data, migrate_legacy_dirs
     from .data.profiles import ProfileError, ProfileStore
 
     migrate_legacy_dirs()
     try:
+        copy_legacy_flatpak_data()
         store = ProfileStore(default_data_dir())
-    except ProfileError as e:
+    except (ProfileError, OSError) as e:
         from .ui.dialogs.base import info
 
         info(None, "Trailhead can't start", str(e))

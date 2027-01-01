@@ -1,11 +1,11 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <component type="desktop-application">
-  <id>io.github.eds_austin.Trailhead</id>
+  <id>com.ericstager.Trailhead</id>
   <metadata_license>CC0-1.0</metadata_license>
   <project_license>GPL-3.0-or-later AND OFL-1.1 AND ISC</project_license>
   <name>Trailhead</name>
   <summary>Track stock trades in R multiples</summary>
-  <developer id="io.github.eds_austin">
+  <developer id="com.ericstager">
     <name>Eric Stager</name>
   </developer>
   <description>
@@ -52,7 +52,10 @@
   <url type="help">https://ericstager.com/trailhead/guide/</url>
   <url type="bugtracker">https://github.com/eds-austin/trailhead/issues</url>
   <url type="vcs-browser">https://github.com/eds-austin/trailhead</url>
-  <launchable type="desktop-id">io.github.eds_austin.Trailhead.desktop</launchable>
+  <launchable type="desktop-id">com.ericstager.Trailhead.desktop</launchable>
+  <replaces>
+    <id>io.github.eds_austin.Trailhead</id>
+  </replaces>
   <provides>
     <binary>trailhead</binary>
   </provides>
