@@ -52,7 +52,7 @@ jobs:
           echo "bundle=trailhead-$version.flatpak" >> "$GITHUB_OUTPUT"
       - uses: flatpak/flatpak-github-actions/flatpak-builder@v6
         with:
-          manifest-path: packaging/flatpak/io.github.eds_austin.Trailhead.yml
+          manifest-path: packaging/flatpak/com.ericstager.Trailhead.yml
           bundle: ${{ steps.name.outputs.bundle }}
           upload-artifact: false
           cache-key: flatpak-${{ hashFiles('packaging/flatpak/*') }}
@@ -135,7 +135,7 @@ jobs:
           for key in CFBundleIdentifier CFBundleShortVersionString LSMinimumSystemVersion; do
             echo "$key: $(/usr/libexec/PlistBuddy -c "Print :$key" "$app/Contents/Info.plist")"
           done
-          test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$app/Contents/Info.plist")" = io.github.eds_austin.Trailhead
+          test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$app/Contents/Info.plist")" = com.ericstager.Trailhead
           test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$app/Contents/Info.plist")" = "$version"
           test -f "$app/Contents/Resources/Trailhead.icns"
 

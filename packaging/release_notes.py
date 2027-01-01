@@ -16,7 +16,7 @@ from pathlib import Path
 
 METAINFO = (
     Path(__file__).resolve().parents[1]
-    / "packaging/linux/io.github.eds_austin.Trailhead.metainfo.xml"
+    / "packaging/linux/com.ericstager.Trailhead.metainfo.xml"
 )
 
 

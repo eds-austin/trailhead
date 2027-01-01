@@ -47,7 +47,7 @@ One `v*` tag publishes all three platforms through `.github/workflows/release.ym
 installer first, then the macOS disk image when its build finishes. Follow the release recipe in `README.md`. Release
 notes are written once, in the metainfo's `<releases>`.
 
-- App ID: `io.github.eds_austin.Trailhead`.
+- App ID: `com.ericstager.Trailhead`.
 - PyInstaller builds only for the system it runs on: build and test the installer on native Windows (not WSL), and the
   disk image on a Mac. Eric tests Mac builds on his own Mac.
 - The Windows installer is unsigned and the Mac app isn't notarized, both by choice; the reasons are in

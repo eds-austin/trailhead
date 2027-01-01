@@ -7,7 +7,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-app=io.github.eds_austin.Trailhead
+app=com.ericstager.Trailhead
 manifest=packaging/flatpak/$app.yml
 version=$(python3 -c 'import tomllib; print(tomllib.load(open("pyproject.toml", "rb"))["project"]["version"])')
 out=dist/flatpak

@@ -21,7 +21,7 @@ from PySide6.QtSvg import QSvgRenderer
 HERE = Path(__file__).parent
 SRC = HERE / "src"
 ROOT = HERE.parent.parent
-APP_ID = "io.github.eds_austin.Trailhead"
+APP_ID = "com.ericstager.Trailhead"
 SIZES = (16, 32, 48, 64, 128, 256, 512)
 
 

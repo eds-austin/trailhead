@@ -1,7 +1,7 @@
 # Flatpak manifest. Build with scripts/build-flatpak.sh, which installs the runtimes on first use and writes
 # dist/flatpak/trailhead-<version>.flatpak. After changing Python dependencies, regenerate the pinned wheels:
 #   uv run python packaging/flatpak/gen_python_deps.py
-app-id: io.github.eds_austin.Trailhead
+app-id: com.ericstager.Trailhead
 runtime: org.kde.Platform
 runtime-version: "6.11"
 sdk: org.kde.Sdk
@@ -19,6 +19,8 @@ finish-args:
   # The backup folder (Documents/Trailhead Backups by default, or e.g. a NAS mount under home) and the files
   # you import and export.
   - --filesystem=home
+  # The data of the old app ID, copied over on the first run (src/trailhead/data/legacy.py).
+  - --filesystem=~/.var/app/io.github.eds_austin.Trailhead:ro
   - --talk-name=org.freedesktop.Notifications   # desktop alerts
   - --env=QT_QPA_PLATFORMTHEME=     # the app's own soft dark style, not the desktop theme
 modules:
