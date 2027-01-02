@@ -18,7 +18,7 @@ income investments and precious metals).
 
 ## Install (Linux)
 
-Download `trailhead-<version>.flatpak` from the [latest release](https://github.com/eds-austin/trailhead/releases/latest)
+Download `trailhead-<version>.flatpak` from the [download page](https://ericstager.com/trailhead/download/)
 and open it in KDE Discover or GNOME Software, or:
 
 ```bash
