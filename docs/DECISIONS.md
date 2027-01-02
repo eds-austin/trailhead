@@ -700,3 +700,8 @@ Choices made where PLAN.md / DESIGN_SYSTEM.md were silent or ambiguous.
   workflow locally, as a step towards leaving GitHub. It builds from a fresh clone, so a release never contains
   uncommitted changes, and starts the Flatpak with a throwaway home folder, away from any real portfolios. The workflow
   stays until the Windows installer has been built and compared the same way.
+
+- **The installer test is a script (2027-01-01).** `scripts/test-windows.ps1` was written out in the Packages workflow;
+  now the workflow and the Windows laptop run the same test. On a computer with Trailhead installed it stops unless
+  given `-Upgrade`, because the test ends by uninstalling. It uses the demo profile's data, which has backups off:
+  with `tools/sample_data.py`, closing the app would save a backup of made-up data among the real ones.

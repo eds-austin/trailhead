@@ -78,35 +78,8 @@ jobs:
         shell: pwsh
         run: ./scripts/build-windows.ps1
       - name: Smoke test (install, start on demo data, uninstall)
-        shell: pwsh
-        run: |
-          $setup = Get-ChildItem dist\trailhead-*-setup.exe | Select-Object -First 1
-          $p = Start-Process $setup.FullName -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART" -Wait -PassThru
-          if ($p.ExitCode -ne 0) { throw "Installer exited with $($p.ExitCode)" }
-          $app = "$env:LOCALAPPDATA\Programs\Trailhead"
-          if (-not (Test-Path "$app\Trailhead.exe")) { throw "Not installed in $app" }
-          if (-not (Test-Path "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\Trailhead.lnk")) { throw "No Start menu entry" }
-          $version = uv run --no-project python -c "import tomllib; print(tomllib.load(open('pyproject.toml', 'rb'))['project']['version'])"
-          foreach ($file in @("$app\Trailhead.exe", $setup.FullName)) {
-            $info = (Get-Item $file).VersionInfo
-            $info | Format-List ProductName, ProductVersion, FileVersion, FileDescription, CompanyName, LegalCopyright
-            if ("$($info.ProductName)".Trim() -ne "Trailhead" -or "$($info.ProductVersion)".Trim() -ne $version) {  # Inno pads them with spaces
-              throw "$file has version details '$($info.ProductName)' '$($info.ProductVersion)', expected Trailhead $version"
-            }
-          }
-
-          $db = Join-Path $env:RUNNER_TEMP "demo.db"
-          uv run --frozen --no-dev python tools/sample_data.py $db
-          # An unhandled error in a windowed build opens a message box and never exits, hence the time limit.
-          $p = Start-Process "$app\Trailhead.exe" -ArgumentList "--db", $db, "--quit-after", "15" -PassThru
-          $null = $p.Handle
-          if (-not $p.WaitForExit(180000)) { Stop-Process -Id $p.Id -Force; throw "Trailhead did not quit by itself" }
-          if ($p.ExitCode -ne 0) { throw "Trailhead exited with $($p.ExitCode)" }
-
-          $p = Start-Process "$app\unins000.exe" -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES" -Wait -PassThru
-          if ($p.ExitCode -ne 0) { throw "Uninstaller exited with $($p.ExitCode)" }
-          Start-Sleep -Seconds 5  # the uninstaller finishes from a temporary copy of itself
-          if (Test-Path "$app\Trailhead.exe") { throw "Uninstall left the program in $app" }
+        shell: powershell  # Windows PowerShell 5.1, which every Windows PC has
+        run: ./scripts/test-windows.ps1
       - uses: actions/upload-artifact@v4
         with:
           name: windows
