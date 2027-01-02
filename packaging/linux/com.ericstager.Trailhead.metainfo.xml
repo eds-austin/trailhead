@@ -29,23 +29,24 @@
       <li>A demo with made-up portfolios to look around in first</li>
     </ul>
   </description>
-  <!-- Whole-window shots taken by tools/screenshots.py from the invented sample data (the demo). -->
+  <!-- Whole-window shots taken by tools/screenshots.py from the invented sample data (the demo).
+       The website serves copies of packaging/screenshots/store-*.png: update both when they change. -->
   <screenshots>
     <screenshot type="default">
       <caption>A swing-trading portfolio: summary cards, open positions, and the exit ladder of the selected one</caption>
-      <image type="source" width="2880" height="1800">https://raw.githubusercontent.com/eds-austin/trailhead/main/packaging/screenshots/store-positions.png</image>
+      <image type="source" width="2880" height="1800">https://ericstager.com/assets/store/trailhead/positions.png</image>
     </screenshot>
     <screenshot>
       <caption>The Dashboard: every portfolio's value and P/L together</caption>
-      <image type="source" width="2880" height="1800">https://raw.githubusercontent.com/eds-austin/trailhead/main/packaging/screenshots/store-dashboard.png</image>
+      <image type="source" width="2880" height="1800">https://ericstager.com/assets/store/trailhead/dashboard.png</image>
     </screenshot>
     <screenshot>
       <caption>Closed trades compared by strategy</caption>
-      <image type="source" width="2880" height="1800">https://raw.githubusercontent.com/eds-austin/trailhead/main/packaging/screenshots/store-performance.png</image>
+      <image type="source" width="2880" height="1800">https://ericstager.com/assets/store/trailhead/performance.png</image>
     </screenshot>
     <screenshot>
       <caption>Long-term holdings with dividends and yield</caption>
-      <image type="source" width="2880" height="1800">https://raw.githubusercontent.com/eds-austin/trailhead/main/packaging/screenshots/store-holdings.png</image>
+      <image type="source" width="2880" height="1800">https://ericstager.com/assets/store/trailhead/holdings.png</image>
     </screenshot>
   </screenshots>
   <url type="homepage">https://ericstager.com/trailhead/</url>
