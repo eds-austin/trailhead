@@ -86,6 +86,15 @@ It runs PyInstaller (`packaging/pyinstaller/trailhead.spec`, one folder in `dist
 per-user installer (`packaging/windows/trailhead.iss`): `%LOCALAPPDATA%\Programs\Trailhead`, a Start menu entry, an
 uninstaller, no administrator prompt. It isn't signed, so SmartScreen warns on first run.
 
+Then test it:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\test-windows.ps1
+```
+
+That installs Trailhead, starts it on demo data and uninstalls it. If you already have Trailhead installed, it stops;
+add `-Upgrade` to install the new version over yours and keep it. It never opens your portfolios or backups.
+
 **macOS disk image** — on a Mac with Apple silicon, with [uv](https://docs.astral.sh/uv/) and the Xcode command line
 tools (`xcode-select --install`):
 
