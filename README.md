@@ -97,6 +97,10 @@ It renders the icon (`render_icons.py --iconset`, then `iconutil`), runs the sam
 bundle on macOS, signs it ad hoc and packs it into a disk image with an Applications link. It isn't notarized, so
 Gatekeeper blocks the first open until it's allowed in System Settings ▸ Privacy & Security.
 
+**Linux release without GitHub:** `scripts/build-release.sh`, or `scripts/build-release.sh v0.1.0` for a tag, builds the
+Flatpak from committed code, starts it once on demo data, and puts it in `dist/release-<version>/` with the release
+notes and SHA-256 checksums. The Windows installer and the disk image still come from their own scripts above.
+
 **Release:** bump the version in `pyproject.toml` and `src/trailhead/__init__.py`, add a `<release>` with notes to
 `packaging/linux/com.ericstager.Trailhead.metainfo.xml`, merge, then push a tag such as `v0.1.0`. The
 Packages workflow (`.github/workflows/release.yml`) builds the Flatpak, the Windows installer and the macOS disk

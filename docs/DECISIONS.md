@@ -695,3 +695,8 @@ Choices made where PLAN.md / DESIGN_SYSTEM.md were silent or ambiguous.
 - **Bug reports by email (2027-01-01).** Help ▸ Report a bug… starts an email to bugs@ericstager.com with the version
   and system filled in, in place of the GitHub form. Trailhead is moving off GitHub, and nobody should need an account
   to report a problem. If no email program opens, Trailhead shows the address.
+
+- **Releases can be built without GitHub (2027-01-01).** `scripts/build-release.sh` does the Linux part of the Packages
+  workflow locally, as a step towards leaving GitHub. It builds from a fresh clone, so a release never contains
+  uncommitted changes, and starts the Flatpak with a throwaway home folder, away from any real portfolios. The workflow
+  stays until the Windows installer has been built and compared the same way.
